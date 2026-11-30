@@ -153,7 +153,8 @@ function App (){
         )}
 
         </div>
-        <div className="flex flex-col self-stretch flex-1 min-w-0 justify-end">
+        {/* input container  */}
+        <div className="flex flex-col self-stretch shrink-0 min-w-0 justify-end">
         {selectedFile && (
             <div className="mb-2 flex w-fit max-w-full items-center gap-2 self-center rounded-lg border border-slate-200 bg-white p-2 text-sm text-slate-700 shadow-sm">
                 {selectedFile.type.startsWith("image/") ? (
