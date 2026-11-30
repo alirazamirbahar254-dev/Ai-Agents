@@ -17,7 +17,6 @@ function App (){
     const mascotRef = useRef(null)
     const pointerPositionRef = useRef(null)
     
-
     const handlePointerMove = (event) => {
         pointerPositionRef.current = { x: event.clientX, y: event.clientY }
     }
@@ -153,6 +152,7 @@ function App (){
         )}
 
         </div>
+
         {/* input container  */}
         <div className="flex flex-col self-stretch shrink-0 min-w-0 justify-end">
         {selectedFile && (
