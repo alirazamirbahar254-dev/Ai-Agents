@@ -23,8 +23,11 @@ with open("database/schema.sql", "r") as file:
   schema =  file.read()
 
 # cursor.execute(schema) — SQL commands execute karega.
-cursor.execute(schema)
+# cursor.execute(schema)
 
 # connection.commit() — changes database mein permanently save karega.
 connection.commit()
 print("Tables created successfully!")
+
+# cursor.execute("insert into memory (memory) values ('hello world')")
+connection.commit()
