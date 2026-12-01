@@ -1,16 +1,18 @@
 
 import './App.css';
-import {API_BASE_URL} from './config.js' 
+import {B_url} from './config.js' 
 import {useEffect, useRef, useState} from 'react'
 import Sidebar from "./components/sidebar/Sidebar.jsx";
 import MessageList from "./components/MessageList.jsx";
 import { ArrowUp, Plus, Mic, X } from 'lucide-react';
 
 function App (){
+
     const [sidebarOpen, setSidebarOpen] = useState(false)
     const [message, setMessage] = useState("")
     const [messages, setMessages] = useState([])
     const [selectedFile, setSelectedFile] = useState(null)
+
     const fileInputRef = useRef(null)
     const textareaRef = useRef(null)
     const requestIdRef = useRef(0)
@@ -33,6 +35,7 @@ function App (){
             const pupil = eye.querySelector(".welcome-pupil")
             return pupil ? [{ eye, pupil, x: 0, y: 0 }] : []
         })
+
         const startedAt = performance.now()
         let lastFrame = startedAt
         let animationFrame
@@ -82,7 +85,7 @@ function App (){
         }
 
         try {
-            const result = await fetch(`${API_BASE_URL}/chat`, {
+            const result = await fetch(`${B_url}/chat`, {
                 method: "POST",
                 headers: {
                     "content-type": "application/json"

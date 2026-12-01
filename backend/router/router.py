@@ -1,5 +1,7 @@
+
 from fastapi import APIRouter;
 from agent.loop import run_agent
+from controllers.chat import switch_new_chat
 from controllers import memory
 from schemas.schema import ChatModel;
 router = APIRouter()
@@ -14,3 +16,10 @@ def chat(data: ChatModel):
 def get_memory():
     memory_data = memory.get_memory()
     return {"memory": memory_data}
+
+# switch chat endpoint
+@router.post("/switch_chat")
+def switch_chat():
+    # Clear the current memory to switch chat context
+    switch_new_chat()
+    return {"switch_chat": "Chat context switched successfully."}

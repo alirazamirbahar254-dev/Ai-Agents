@@ -1,7 +1,9 @@
 import "./Sidebar.css";
 import {Bot, Search, PanelLeft, MessageSquarePlus, CalendarClock, History} from 'lucide-react';
+import {useEffect, useRef, useState} from 'react'
 
 function Sidebar({isOpen, onToggle}){
+  const [chatId, setChatId] = useState(null);
     return(
         <>
     <div className={`sidebar-collapse-control ${isOpen ? "is-open" : "is-closed"}`}>
@@ -11,6 +13,7 @@ function Sidebar({isOpen, onToggle}){
         aria-expanded={isOpen}
         onClick={onToggle}
       >
+
         <PanelLeft size={18}/>
       </button>
     </div>
@@ -30,7 +33,34 @@ function Sidebar({isOpen, onToggle}){
     </div>
    </div>
    <div>
-    <button id="new_chat">
+
+    <button id="new_chat" onClick={async () => {
+    try{ 
+     const result = await fetch("${B_url}/switch_chat", {
+
+             method: "POST",
+             headers:{
+                  "content-type": "application/json"
+             },
+
+          body: JSON.stringify({})
+
+      })
+
+      if (!result.ok) {
+                throw new Error(`Chat request failed with status ${result.status}`)
+
+            }else{
+                  setChatId(null); // Reset chatId to null to start a new chat
+                  setMessages([]); // Clear the messages for the new chat
+
+            }
+          }catch (error) {
+            console.error("Failed to switch chat context", error)
+          }
+
+    }}>
+
       <MessageSquarePlus size={18} />
       <span>New Chat</span>
     </button>
