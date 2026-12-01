@@ -13,3 +13,15 @@ CREATE TABLE memories(id int generated always as identity  primary key,
                 created_at timestamp default current_timestamp,
                 updated_at timestamp default current_timestamp);
                 
+-- chat table
+CREATE TABLE chats(id int generated always as identity  primary key,
+                user_id int not null references users(id),
+                title text not null,
+                created_at timestamp default current_timestamp);
+
+-- messages table
+CREATE TABLE messages(id int generated always as identity  primary key,
+                chat_id int not null references chats(id),
+                role varchar(20) not null,
+                content text not null,
+                created_at timestamp default current_timestamp);
