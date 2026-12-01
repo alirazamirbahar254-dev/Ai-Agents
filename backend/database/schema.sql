@@ -12,3 +12,4 @@ CREATE TABLE memories(id int generated always as identity  primary key,
                 value text not null,
                 created_at timestamp default current_timestamp,
                 updated_at timestamp default current_timestamp);
+                

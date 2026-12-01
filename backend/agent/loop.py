@@ -1,6 +1,7 @@
 # Manages the agent loop, executes requested tools, and returns results to the LLM.
 from agent.llm import ask_agent
 from agent.memory import memory
+from controllers.memory import get_memory
 from tools import TOOLS
 from tools import TOOL_DEFINITIONS 
 import json
@@ -8,17 +9,22 @@ import json
 def run_agent(user_input):
         
         memory.append(({"role": "user", "content": user_input}))
-
+        long_term_memory = get_memory()
         messages = [
            
         {
             #  system prompte
             "role": "system",
-            "content": "For simple questions, answer in 2–3 sentences maximum.Keep answers concise and directly answer the user's question. Provide details only when requested. Whenever web search results contain relevant URLs, include them as clickable source links in your final answer. Never invent URLs."
+            "content": """For simple questions, answer in 2–3 sentences maximum.
+            Keep answers concise and directly answer the user's question. 
+            Provide details only when requested. Whenever web search results contain relevant URLs,
+            include them as clickable source links in your final answer.
+            ... Never invent URLs.\n\nUser's saved memories:\n"""+ json.dumps(long_term_memory)
         },
+
         ]+ memory
 
-
+        
         response = ask_agent(messages, tools = TOOL_DEFINITIONS)
         
         while response.choices[0].message.tool_calls:

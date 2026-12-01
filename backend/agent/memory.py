@@ -1,8 +1,8 @@
 from agent.llm import ask_agent
 from database.db import connection, cursor
 import json
-memory = [ {"role": "user", "content": "I am learning Python and building an AI agent."},
-    {"role": "assistant", "content": "That's great!"}]
+
+memory = []
 
 # Save the current memory
 def save_memory():
@@ -60,7 +60,6 @@ def extract_memory(conversation):
     return response
 
 
-save_memory()
 
 
 
