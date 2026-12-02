@@ -1,5 +1,5 @@
 from agent.llm import ask_agent
-from database.db import connection, cursor
+from database.db import pool
 import json
 
 memory = []
@@ -19,12 +19,13 @@ def save_memory():
 
         if memory_key and value and category:
             # Save the memory to the database
-            cursor.execute(
-                "INSERT INTO memories (user_id,memory_key, value, category) VALUES (%s, %s, %s, %s)",
-                (user_id, memory_key, value, category)
-            )
-
-    connection.commit()
+            with pool.connection() as conn:
+                with conn.cursor() as cursor:
+                    cursor.execute(
+                        "INSERT INTO memories (user_id,memory_key, value, category) VALUES (%s, %s, %s, %s)",
+                        (user_id, memory_key, value, category)
+                    )
+                conn.commit()
 
 #  if extracted_data and "memories" in extracted_data:
 def extract_memory(conversation):

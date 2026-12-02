@@ -1,9 +1,9 @@
 import "./Sidebar.css";
+import {B_url} from '../../config.js'
 import {Bot, Search, PanelLeft, MessageSquarePlus, CalendarClock, History} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react'
 
-function Sidebar({isOpen, onToggle}){
-  const [chatId, setChatId] = useState(null);
+function Sidebar({isOpen, onToggle, setMessages, setChatId}) {
     return(
         <>
     <div className={`sidebar-collapse-control ${isOpen ? "is-open" : "is-closed"}`}>
@@ -36,7 +36,7 @@ function Sidebar({isOpen, onToggle}){
 
     <button id="new_chat" onClick={async () => {
     try{ 
-     const result = await fetch("${B_url}/switch_chat", {
+     const result = await fetch(`${B_url}/switch_chat`, {
 
              method: "POST",
              headers:{

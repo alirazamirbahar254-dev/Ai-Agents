@@ -1,10 +1,12 @@
-from database.db import connection, cursor
+from database.db import pool
 
 def get_memory():
     # Fetch all memory entries from the database
-    cursor.execute("SELECT * FROM memories where user_id = 1")  # Replace with the actual user_id if needed
-    memory_entries = cursor.fetchall()
-    
+    with pool.connection() as conn:
+        with conn.cursor() as cursor:
+            cursor.execute("SELECT * FROM memories where user_id = 1")  # Replace with the actual user_id if needed
+            memory_entries = cursor.fetchall()
+
     # Convert the fetched entries into a list of dictionaries
     memory_data = [{"id": entry[0], "user_id": entry[1],"category": entry[2],"memory_key": entry[3],"value": entry[4]} for entry in memory_entries]
     

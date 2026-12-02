@@ -1,19 +1,18 @@
 from dotenv import load_dotenv
-import psycopg
+from psycopg_pool import ConnectionPool
+import os
 
 load_dotenv()
 
-import os
-
-connection = psycopg.connect(
-
-  user = os.getenv("DB_USER"),
-  host = os.getenv("DB_HOST"),
-  dbname = os.getenv("DB_NAME"),
-  password = os.getenv("DB_PASSWORD"),
-  port = os.getenv("DB_PORT"),
-
+pool = ConnectionPool(
+    conninfo=(
+        f"host={os.getenv('DB_HOST')} "
+        f"dbname={os.getenv('DB_NAME')} "
+        f"user={os.getenv('DB_USER')} "
+        f"password={os.getenv('DB_PASSWORD')} "
+        f"port={os.getenv('DB_PORT')} "
+        "sslmode=require"
+    ),
+    min_size=1,
+    max_size=5
 )
-
-# cursor SQL queries execute karne ke liye use hota hai.
-cursor = connection.cursor()

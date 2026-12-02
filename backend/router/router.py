@@ -1,15 +1,28 @@
 
 from fastapi import APIRouter;
+from controllers.chat import create_new_chat
 from agent.loop import run_agent
-from controllers.chat import switch_new_chat
+from controllers.chat import create_new_chat, switch_new_chat
+from controllers.chat import save_message
 from controllers import memory
 from schemas.schema import ChatModel;
 router = APIRouter()
 
 @router.post("/chat")
 def chat(data: ChatModel):
+    if data.chat_id is None:
+        chat_id = create_new_chat()
+    else:
+        chat_id = data.chat_id
+    save_message(chat_id, "user", data.message)
+    # Run the agent loop with the user's message and get the response
+
     response = run_agent(data.message)
-    return{"response": response}
+    save_message(chat_id, "assistant", response)
+    return {
+        "response": response,
+        "chat_id": chat_id
+    }
 
 # memory endpoint to get the current memory
 @router.get("/memory")

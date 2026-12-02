@@ -12,6 +12,7 @@ function App (){
     const [message, setMessage] = useState("")
     const [messages, setMessages] = useState([])
     const [selectedFile, setSelectedFile] = useState(null)
+    const [chatId, setChatId] = useState(null);
 
     const fileInputRef = useRef(null)
     const textareaRef = useRef(null)
@@ -90,7 +91,7 @@ function App (){
                 headers: {
                     "content-type": "application/json"
                 },
-                body: JSON.stringify({ message: outgoingMessage })
+                body: JSON.stringify({ message: outgoingMessage, chat_id: chatId })
             })
 
             if (!result.ok) {
@@ -98,6 +99,8 @@ function App (){
             }
 
             const data = await result.json()
+            setChatId(data.chat_id);
+
             setMessages((currentMessages) => currentMessages.map((item) =>
                 item.requestId === requestId
                     ? { ...item, content: data.response, pending: false }
@@ -124,6 +127,9 @@ function App (){
             <Sidebar
                 isOpen={sidebarOpen}
                 onToggle={() => setSidebarOpen((open) => !open)}
+                setMessages={setMessages}
+                setChatId={setChatId}
+        
             />
         <main className="min-w-0 flex h-[calc(100vh-40px)] min-h-0 flex-1 flex-col w-full items-center">
         <div className="flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto">
