@@ -11,7 +11,7 @@ router = APIRouter()
 @router.post("/chat")
 def chat(data: ChatModel):
     if data.chat_id is None:
-        chat_id = create_new_chat()
+        chat_id = create_new_chat(data.message)  # Create a new chat and get its ID
     else:
         chat_id = data.chat_id
     save_message(chat_id, "user", data.message)
