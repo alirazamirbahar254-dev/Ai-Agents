@@ -139,3 +139,17 @@ margin-right: 14px;
 #History:hover{
   background: var(--accent-soft);
 }
+
+.chat_titles {
+    margin-right: -18px;
+    padding-right: -18px;
+}
+.chat_title_item {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+button{
+  cursor:pointer;
+}

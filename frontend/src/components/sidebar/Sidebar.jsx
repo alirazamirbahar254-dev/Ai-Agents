@@ -3,7 +3,32 @@ import {B_url} from '../../config.js'
 import {Bot, Search, PanelLeft, MessageSquarePlus, CalendarClock, History} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react'
 
-function Sidebar({isOpen, onToggle, setMessages, setChatId}) {
+function Sidebar({isOpen, onToggle, setMessages, setChatId}){
+
+  const [Titles, setTitles] = useState([]);
+  const [showTitles, setShowTitles] = useState(false);
+
+  useEffect(() => {
+    async function fetchTitles() {
+      try {
+        const response = await fetch(`${B_url}/chat_titles`, {
+        });
+
+        if (!response.ok) {
+          throw new Error(`Failed to fetch chat titles: ${response.status}`);
+        }
+
+        const data = await response.json();
+        setTitles(data.chat_titles);
+        console.log("Fetched chat titles:", data.chat_titles);
+      } catch (error) {
+        console.error("Error fetching chat titles:", error);
+      }
+    }
+
+    fetchTitles();
+  }, []);
+  
     return(
         <>
     <div className={`sidebar-collapse-control ${isOpen ? "is-open" : "is-closed"}`}>
@@ -27,7 +52,7 @@ function Sidebar({isOpen, onToggle, setMessages, setChatId}) {
       <span className="sidebar_brand-name">AI Agent</span>
     </div>
 
-    <div className="sidebar_btn ">
+    <div className="sidebar_btn cursor-pointer">
     <button id="search"><Search size={18}/></button>
     
     </div>
@@ -62,20 +87,35 @@ function Sidebar({isOpen, onToggle, setMessages, setChatId}) {
     }}>
 
       <MessageSquarePlus size={18} />
-      <span>New Chat</span>
+      <span className="cursor-pointer">New Chat</span>
     </button>
 
     <button id="scheduled">
       <CalendarClock size={18} />
-      <span>Scheduled</span>
+      <span className="cursor-pointer">Scheduled</span>
     </button>
   
-    <button id="History">
+    <button id="History" onClick={() => {
+      setShowTitles(!showTitles);
+    }}>
       <History size={18} />
-      <span>History</span>
+      <span className="cursor-pointer">History</span>
     </button>
+    {showTitles && (
+    <div className= "chat_titles relative top-5 max-h-[calc(100vh-200px)] overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100 -mr-2">
+     {
+      Titles.map((chat) => (
+        
+      <div key={chat[0]} className={`chat_title_item px-3 py-2 mb-2 rounded-lg text-sm font-medium cursor-pointer transition-colors hover:bg-[var(--accent-soft)] ${Titles[0] === chat ? "bg-[var(--accent-soft)]" : ""}`}>
+        <span>{chat[1]}</span>
+    
+      </div>
 
-
+    ))
+     }
+    
+    </div>
+    )}
    </div>
     </div>
         </>
