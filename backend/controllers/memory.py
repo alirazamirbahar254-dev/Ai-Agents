@@ -9,6 +9,5 @@ def get_memory():
 
     # Convert the fetched entries into a list of dictionaries
     memory_data = [{"id": entry[0], "user_id": entry[1],"category": entry[2],"memory_key": entry[3],"value": entry[4]} for entry in memory_entries]
-    
     return memory_data
 

@@ -49,4 +49,13 @@ def get_all_titles():
                   results = curser.fetchall()
                   return [(result[0], result[1]) for result in results]
 
-                  
+# create a new function to get the chat history
+def get_chat_history(chat_id):
+     with pool.connection() as conn:
+          with conn.cursor() as cursor:
+               cursor.execute(
+                    "select role, content from messages where chat_id = %s order by created_at asc", (chat_id,)
+               )
+               results = cursor.fetchall()
+               return [{"role": result[0], "content": result[1]} for result in results]
+          

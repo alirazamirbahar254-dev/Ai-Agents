@@ -6,9 +6,9 @@ from controllers.chat import create_new_chat, switch_new_chat
 from controllers.chat import save_message
 from controllers import memory
 from controllers.chat import get_all_titles
+from controllers.chat import get_chat_history
 from schemas.schema import ChatModel;
 router = APIRouter()
-
 
 @router.post("/chat")
 def chat(data: ChatModel):
@@ -39,7 +39,14 @@ def switch_chat():
     switch_new_chat()
     return {"switch_chat": "Chat context switched successfully."}
 
+# endpoint to get all chat titles
 @router.get("/chat_titles")
 def chat_titles():  
     titles = get_all_titles()
     return {"chat_titles": titles}
+
+# endpoint to get chat history
+@router.get("/chat_history")
+def chat_history(chat_id: int):
+    history = get_chat_history(chat_id)
+    return {"chat_history": history}
