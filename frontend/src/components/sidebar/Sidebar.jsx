@@ -1,14 +1,15 @@
 import "./Sidebar.css";
 import {B_url} from '../../config.js'
+import apirequest from '../../services/api.js'
 import {Bot, Search, PanelLeft, MessageSquarePlus, CalendarClock, History} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react'
 
 function Sidebar({isOpen, onToggle, setMessages, setChatId}){
 
   const [Titles, setTitles] = useState([]);
-  const [showTitles, setShowTitles] = useState(false);
+  const [showTitles, setShowTitles] = useState(true);
 
-  useEffect(() => {
+  
     async function fetchTitles() {
       try {
         const response = await fetch(`${B_url}/chat_titles`, {
@@ -25,7 +26,7 @@ function Sidebar({isOpen, onToggle, setMessages, setChatId}){
         console.error("Error fetching chat titles:", error);
       }
     }
-
+useEffect(() => {
     fetchTitles();
   }, []);
   
@@ -78,6 +79,7 @@ function Sidebar({isOpen, onToggle, setMessages, setChatId}){
             }else{
                   setChatId(null); // Reset chatId to null to start a new chat
                   setMessages([]); // Clear the messages for the new chat
+                  await fetchTitles();
 
             }
           }catch (error) {
@@ -87,26 +89,39 @@ function Sidebar({isOpen, onToggle, setMessages, setChatId}){
     }}>
 
       <MessageSquarePlus size={18} />
-      <span className="cursor-pointer">New Chat</span>
+      <span>New Chat</span>
     </button>
 
     <button id="scheduled">
       <CalendarClock size={18} />
-      <span className="cursor-pointer">Scheduled</span>
+      <span>Scheduled</span>
     </button>
   
     <button id="History" onClick={() => {
       setShowTitles(!showTitles);
     }}>
       <History size={18} />
-      <span className="cursor-pointer">History</span>
+      <span>History</span>
     </button>
     {showTitles && (
     <div className= "chat_titles relative top-5 max-h-[calc(100vh-200px)] overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100 -mr-2">
      {
       Titles.map((chat) => (
         
-      <div key={chat[0]} className={`chat_title_item px-3 py-2 mb-2 rounded-lg text-sm font-medium cursor-pointer transition-colors hover:bg-[var(--accent-soft)] ${Titles[0] === chat ? "bg-[var(--accent-soft)]" : ""}`}>
+      <div key={chat[0]} className={`chat_title_item px-3 py-2 mb-2 rounded-lg text-sm font-medium cursor-pointer transition-colors hover:bg-[var(--accent-soft)] ${Titles[0] === chat ? "bg-[var(--accent-soft)]" : ""}`}onClick={async () => {
+        try {
+          
+          const result = await apirequest( `chat_history?chat_id=${chat[0]}`, "GET", {
+            "content-type": "application/json"
+          });
+
+          setChatId(chat[0]);
+          setMessages(result.chat_history);
+
+        } catch (error) {
+          console.error("Error switching chat context:", error);
+        }
+      }} >
         <span>{chat[1]}</span>
     
       </div>

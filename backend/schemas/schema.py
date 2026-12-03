@@ -3,4 +3,4 @@ from pydantic import BaseModel
 class ChatModel(BaseModel):
     message : str
     chat_id : int | None = None
-    
+

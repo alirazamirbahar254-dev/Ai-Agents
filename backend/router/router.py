@@ -4,6 +4,7 @@ from controllers.chat import create_new_chat
 from agent.loop import run_agent
 from controllers.chat import create_new_chat, switch_new_chat
 from controllers.chat import save_message
+from agent.memory import save_memory
 from controllers import memory
 from controllers.chat import get_all_titles
 from controllers.chat import get_chat_history
@@ -17,10 +18,14 @@ def chat(data: ChatModel):
     else:
         chat_id = data.chat_id
     save_message(chat_id, "user", data.message)
+    chat_history = get_chat_history(chat_id)
     # Run the agent loop with the user's message and get the response
 
-    response = run_agent(data.message)
+    response = run_agent(data.message, chat_history)
     save_message(chat_id, "assistant", response)
+    chat_history = get_chat_history(chat_id)
+    save_memory(chat_history)
+
     return {
         "response": response,
         "chat_id": chat_id
@@ -45,7 +50,7 @@ def chat_titles():
     titles = get_all_titles()
     return {"chat_titles": titles}
 
-# endpoint to get chat history
+
 @router.get("/chat_history")
 def chat_history(chat_id: int):
     history = get_chat_history(chat_id)

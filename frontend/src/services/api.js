@@ -1,3 +1,4 @@
+import { B_url } from "../config";
 // API request function
 async function apirequest(url, method = "GET", headers = {}, body = {}) {
 
@@ -23,4 +24,6 @@ try{
   throw error
 }
 }   
+
+export default apirequest 
   

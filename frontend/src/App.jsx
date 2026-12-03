@@ -124,12 +124,14 @@ function App (){
             onPointerLeave={messages.length === 0 ? handlePointerLeave : undefined}
         >
 
-            <Sidebar
+            <Sidebar 
+
+                
                 isOpen={sidebarOpen}
                 onToggle={() => setSidebarOpen((open) => !open)}
                 setMessages={setMessages}
                 setChatId={setChatId}
-        
+
             />
         <main className="min-w-0 flex h-[calc(100vh-40px)] min-h-0 flex-1 flex-col w-full items-center">
         <div className="flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto">
