@@ -4,17 +4,23 @@ from router.router import router
 from fastapi.middleware.cors import CORSMiddleware
 
 from fastapi import FastAPI;
-app = FastAPI();
+fastapi_app = FastAPI();
+fastapi_app.include_router(router)
 
-# Allow frontend to communicate with backend using CORS
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+# Allow frontend to communicate with backend using CORS, including error responses.
+app = CORSMiddleware(
+    app=fastapi_app,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://localhost:5174",
+        "http://127.0.0.1:5174",
+        "http://localhost:5501",
+        "http://127.0.0.1:5501",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-app.include_router(router)
 
 
 

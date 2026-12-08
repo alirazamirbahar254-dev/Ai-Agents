@@ -156,9 +156,8 @@ function App (){
                 </h2>
             </div>
         ) : (
-            <div className="box-border flex min-w-0 flex-col w-[80%] p-4">
+            <div className="box-border flex min-w-0 flex-col welcome-content-width">
                 <MessageList messages={messages} setMessages={setMessages}/>
-                <inputchat />
             </div>
         )}
 

@@ -23,6 +23,7 @@ def generate_chat_title(message):
     conversation_history = [
     {"role": "user", "content": message}
 ]
+    
     title_prompt = history_title(conversation_history)
     response = ask_agent(title_prompt)
     return response.choices[0].message.content

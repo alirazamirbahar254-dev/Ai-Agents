@@ -1,0 +1,203 @@
+* {
+  padding: 0;
+  box-sizing: border-box;
+}
+
+/*login form*/
+.form{
+  background-color: #F7F7F9;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  position: fixed;
+  width: 100%;
+  height: 100vh;
+}
+
+.fbox{
+display: flex;
+justify-content: center;
+align-items: center;
+flex-direction:column ;
+background-color:#FFFFFF;
+color: #000;
+border-radius: 20px;
+box-shadow:  0 4px 5px 0 rgba(0,0, 0,0.10);
+
+}
+
+/*login page*/ 
+fieldset {
+  display: flex;
+  flex-direction: column;
+  width: 350px;
+  font-family: 'Poppins', sans-serif;
+  border-radius: 20px;
+  border: none;
+  gap:10px;
+  padding:20px;
+}
+
+.main-contener {
+  display: flex;
+  flex-direction: column;
+}
+
+.group1 {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 30px;
+}
+
+.group1 h1,
+.group1 h5 {
+  margin: 0;
+}
+
+.group2,
+.group4 {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/*login title*/
+h1{
+  font-family: 'Poppins', sans-serif;
+  display: flex;
+    justify-content: center;
+    font-weight:500;
+    font-size: 25px;
+    line-height: 1.3;
+}
+
+/*to get start title*/
+h5{
+  font-family: 'Poppins', sans-serif;
+  display: flex;
+  justify-content: center;
+  font-weight:500;
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+/*login page email and password */
+#email, #password{
+align-items: center;
+justify-content: center;
+align-self: center;
+width: 100%;
+height: 35px;
+border-radius: 5px;
+padding: 20px;
+box-shadow: 0;
+border:none ;
+box-shadow:  0 4px 3px 0 rgba(0,0, 0,0.10);
+}
+
+input:focus {
+  outline: 1px solid black;
+}
+
+/* login form forgot password */
+#forgotpassword{
+  background:none;
+  border:none;
+}
+/* login form forgot password */
+h6 {
+color: #333333;
+font-family: 'Poppins', sans-serif;
+right: 40px;
+font-weight: 400;
+cursor: pointer;
+}
+
+/*login page continue button*/
+#login {
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  background-color: #1E1EE0;
+  color: white;
+  border: none;
+  cursor: pointer;
+  border-radius: 8px;
+  width: 80%;
+  height: 40px;
+  box-shadow:  0 6px 20px 0 rgba(0,0, 0,0.10);
+}
+
+#login:hover{
+  background-color: #1717B8;
+  transition: background-color 0.4s ease;
+}
+
+/*login page signup button */
+#signup {
+border: none;
+cursor: pointer;
+background-color:#FFFFFF;
+font-family: 'Poppins', sans-serif;
+font-weight: 400;
+font-size: 10px;
+}
+
+p {
+font-family: 'Poppins', sans-serif;
+font-weight: 400;
+font-size: 10px;
+color: #333333;
+align-self: center;
+
+}
+
+body.dark {
+  color-scheme: dark;
+}
+
+body.dark .form {
+  background-color: var(--bg);
+}
+
+body.dark .fbox {
+  background-color: var(--surface);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-md);
+}
+
+body.dark #email,
+body.dark #password {
+  background-color: var(--surface-2);
+  color: var(--text-primary);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+}
+
+body.dark input::placeholder {
+  color: var(--text-muted);
+}
+
+body.dark input:focus {
+  outline-color: var(--accent);
+}
+
+body.dark h6,
+body.dark p {
+  color: var(--text-secondary);
+}
+
+body.dark #login {
+  background-color: var(--accent);
+  box-shadow: var(--shadow-md);
+}
+
+body.dark #login:hover {
+  background-color: var(--accent-hover);
+}
+
+body.dark #signup {
+  background-color: transparent;
+  color: var(--accent);
+}

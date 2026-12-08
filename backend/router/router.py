@@ -1,5 +1,6 @@
 
-from fastapi import APIRouter;
+from fastapi import APIRouter, HTTPException;
+router = APIRouter()
 from controllers.chat import create_new_chat
 from agent.loop import run_agent
 from controllers.chat import create_new_chat, switch_new_chat
@@ -8,8 +9,10 @@ from agent.memory import save_memory
 from controllers import memory
 from controllers.chat import get_all_titles
 from controllers.chat import get_chat_history
-from schemas.schema import ChatModel;
-router = APIRouter()
+from schemas.schema import ChatModel,RegisterModel,LoginModel;
+from controllers.chat import login_user
+from controllers.chat import register_user
+
 
 @router.post("/chat")
 def chat(data: ChatModel):
@@ -55,3 +58,21 @@ def chat_titles():
 def chat_history(chat_id: int):
     history = get_chat_history(chat_id)
     return {"chat_history": history}
+
+@router.post("/auth/register")
+# data recive
+def register(data: RegisterModel):
+    result = register_user(data.name, data.email, data.password)
+    if result is False:
+            return {"error": "Email already exists"}
+
+    return {"message": "User registered successfully"}
+
+@router.post("/auth/login")
+def login(data: LoginModel):
+    user = login_user(data.email, data.password)
+
+    if user is False:
+        raise HTTPException(status_code=401, detail="Incorrect email or password")
+
+    return user

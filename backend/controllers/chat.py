@@ -1,6 +1,8 @@
 from agent.memory import memory
 from database.db import pool
 from agent.llm import generate_chat_title
+import bcrypt
+import hmac
 
 def switch_new_chat():
         memory.clear()  # Clear the current memory when switching chats
@@ -56,6 +58,88 @@ def get_chat_history(chat_id):
                cursor.execute(
                     "select role, content from messages where chat_id = %s order by created_at asc", (chat_id,)
                )
+
                results = cursor.fetchall()
                return [{"role": result[0], "content": result[1]} for result in results]
+
           
+def register_user(name, email, password):
+    hashed_password = bcrypt.hashpw(
+        password.encode("utf-8"),
+        bcrypt.gensalt()
+    ).decode("utf-8")
+    with pool.connection() as conn:
+        with conn.cursor() as cursor:
+
+            cursor.execute(
+                "SELECT id FROM users WHERE email = %s",
+                 (email,)
+            )
+
+            if cursor.fetchone():
+                return False
+
+            
+            cursor.execute(
+                "INSERT INTO users (name, email, password) VALUES (%s, %s, %s)",
+                (name, email, hashed_password)
+            )
+
+def login_user(email, password):
+    with pool.connection() as conn:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT id, name, email, password FROM users WHERE email = %s",
+                (email,)
+            )
+            user = cursor.fetchone()
+            if not user:
+                return False
+
+            stored_password = user[3]
+            password_bytes = password.encode("utf-8")
+            stored_hash = None
+
+            if stored_password.startswith(("$2a$", "$2b$", "$2y$")):
+                stored_hash = stored_password.encode("utf-8")
+            elif stored_password.startswith(r"\x"):
+                try:
+                    stored_hash = bytes.fromhex(stored_password[2:])
+                except ValueError:
+                    return False
+                if not stored_hash.startswith((b"$2a$", b"$2b$", b"$2y$")):
+                    return False
+
+            if stored_hash is not None:
+                try:
+                    password_matches = bcrypt.checkpw(password_bytes, stored_hash)
+                except ValueError:
+                    return False
+                if password_matches and stored_password.startswith(r"\x"):
+                    cursor.execute(
+                        "UPDATE users SET password = %s WHERE id = %s",
+                        (stored_hash.decode("utf-8"), user[0])
+                    )
+            else:
+                password_matches = hmac.compare_digest(
+                    password_bytes,
+                    stored_password.encode("utf-8")
+                )
+                if password_matches:
+                    upgraded_password = bcrypt.hashpw(
+                        password_bytes,
+                        bcrypt.gensalt()
+                    ).decode("utf-8")
+                    cursor.execute(
+                        "UPDATE users SET password = %s WHERE id = %s",
+                        (upgraded_password, user[0])
+                    )
+
+            if password_matches:
+                return {
+                    "id": user[0],
+                    "name": user[1],
+                    "email": user[2]
+                }
+
+            return False

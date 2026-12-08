@@ -4,3 +4,11 @@ class ChatModel(BaseModel):
     message : str
     chat_id : int | None = None
 
+class RegisterModel(BaseModel):
+    name: str
+    email: str
+    password: str
+
+class LoginModel(BaseModel):
+    email: str
+    password: str
