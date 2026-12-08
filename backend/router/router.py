@@ -12,10 +12,13 @@ from controllers.chat import get_chat_history
 from schemas.schema import ChatModel,RegisterModel,LoginModel;
 from controllers.chat import login_user
 from controllers.chat import register_user
-
-
+from auth import create_access_token
+from auth import get_current_user
+from fastapi import Depends
+  
 @router.post("/chat")
-def chat(data: ChatModel):
+def chat(data: ChatModel, current_user: dict = Depends(get_current_user)
+):
     if data.chat_id is None:
         chat_id = create_new_chat(data.message)  # Create a new chat and get its ID
     else:
@@ -75,4 +78,11 @@ def login(data: LoginModel):
     if user is False:
         raise HTTPException(status_code=401, detail="Incorrect email or password")
 
-    return user
+    token = create_access_token({
+    "user_id": user["id"]
+    })
+
+    return {
+        **user,
+        "token": token
+    }
