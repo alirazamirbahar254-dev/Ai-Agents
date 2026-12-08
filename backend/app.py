@@ -16,6 +16,7 @@ app = CORSMiddleware(
         "http://127.0.0.1:5174",
         "http://localhost:5501",
         "http://127.0.0.1:5501",
+        "https://ai-agent-wine-nine.vercel.app"
     ],
     allow_credentials=True,
     allow_methods=["*"],
