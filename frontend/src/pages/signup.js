@@ -1,8 +1,11 @@
 import { B_url } from "../config.js";
+import { getValidToken, redirectToDashboard, saveAuthSession } from "../services/auth.js";
 
 // Get Sign Up form values 
 const signup = document.querySelector("#signup");
 const signin = document.querySelector("#signin");
+if (getValidToken()) redirectToDashboard();
+
 // Listen for Sign Up button click
 signup.addEventListener("click", async () =>{
 //geting the values of fields
@@ -39,11 +42,28 @@ const response = await fetch(`${B_url}/auth/register`,
 
      const data = await response.json();
 
-    alert(data.message || data.error);
-
-    if (data.message) {
-        window.location = "signin.html";
+if (!response.ok || data.error || !data.message) {
+    alert(data.detail || data.error || "Registration failed. Please try again.");
+    return;
 }
+
+const loginResponse = await fetch(`${B_url}/auth/login`, {
+    method: "POST",
+    headers: {
+        "content-type": "application/json",
+    },
+    body: JSON.stringify({ email, password: password1 }),
+});
+const loginData = await loginResponse.json();
+
+if (!loginResponse.ok || !saveAuthSession(loginData)) {
+    alert("Account created, but automatic login failed. Please sign in.");
+    window.location = "signin.html";
+    return;
+}
+
+alert(data.message);
+redirectToDashboard();
 } catch (error) {
     console.error("Registration failed:", error);
     alert("Something went wrong. Please try again.");

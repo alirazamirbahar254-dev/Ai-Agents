@@ -104,7 +104,7 @@ margin-right: 14px;
   display: block;
 }
 
-#new_chat, #scheduled, #History{
+#new_chat, #scheduled, #History, #logout{
   display: flex;
   width: 100%;
   height: 40px;
@@ -124,7 +124,8 @@ margin-right: 14px;
 
 #new_chat svg,
 #scheduled svg,
-#History svg{
+#History svg,
+#logout svg{
   transform: translateX(-12px);
 }
 
@@ -137,6 +138,10 @@ margin-right: 14px;
 }
 
 #History:hover{
+  background: var(--accent-soft);
+}
+
+#logout:hover{
   background: var(--accent-soft);
 }
 

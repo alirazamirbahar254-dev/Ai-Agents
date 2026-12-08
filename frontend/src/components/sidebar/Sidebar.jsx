@@ -1,8 +1,8 @@
 import "./Sidebar.css";
-import {B_url} from '../../config.js'
 import apirequest from '../../services/api.js'
-import {Bot, Search, PanelLeft, MessageSquarePlus, CalendarClock, History} from 'lucide-react';
-import {useEffect, useRef, useState} from 'react'
+import { redirectToLogin } from "../../services/auth.js";
+import {Bot, Search, PanelLeft, MessageSquarePlus, CalendarClock, History, LogOut} from 'lucide-react';
+import {useEffect, useState} from 'react'
 
 function Sidebar({isOpen, onToggle, setMessages, setChatId}){
 
@@ -11,23 +11,20 @@ function Sidebar({isOpen, onToggle, setMessages, setChatId}){
 
   
     async function fetchTitles() {
-      try {
-        const response = await fetch(`${B_url}/chat_titles`, {
-        });
-
-        if (!response.ok) {
-          throw new Error(`Failed to fetch chat titles: ${response.status}`);
-        }
-
-        const data = await response.json();
-        setTitles(data.chat_titles);
-        console.log("Fetched chat titles:", data.chat_titles);
-      } catch (error) {
-        console.error("Error fetching chat titles:", error);
-      }
+      const data = await apirequest("chat_titles");
+      return data.chat_titles;
     }
 useEffect(() => {
-    fetchTitles();
+    let active = true;
+    fetchTitles()
+      .then((titles) => {
+        if (active) setTitles(titles);
+      })
+      .catch((error) => console.error("Error fetching chat titles:", error));
+
+    return () => {
+      active = false;
+    };
   }, []);
   
     return(
@@ -62,26 +59,10 @@ useEffect(() => {
 
     <button id="new_chat" onClick={async () => {
     try{ 
-     const result = await fetch(`${B_url}/switch_chat`, {
-
-             method: "POST",
-             headers:{
-                  "content-type": "application/json"
-             },
-
-          body: JSON.stringify({})
-
-      })
-
-      if (!result.ok) {
-                throw new Error(`Chat request failed with status ${result.status}`)
-
-            }else{
-                  setChatId(null); // Reset chatId to null to start a new chat
-                  setMessages([]); // Clear the messages for the new chat
-                  await fetchTitles();
-
-            }
+      await apirequest("switch_chat", "POST", { "content-type": "application/json" });
+      setChatId(null);
+      setMessages([]);
+      setTitles(await fetchTitles());
           }catch (error) {
             console.error("Failed to switch chat context", error)
           }
@@ -102,6 +83,10 @@ useEffect(() => {
     }}>
       <History size={18} />
       <span>History</span>
+    </button>
+    <button id="logout" onClick={redirectToLogin}>
+      <LogOut size={18} />
+      <span>Logout</span>
     </button>
     {showTitles && (
     <div className= "chat_titles relative top-5 max-h-[calc(100vh-200px)] overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100 -mr-2">

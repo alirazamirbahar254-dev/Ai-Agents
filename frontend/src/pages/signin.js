@@ -1,6 +1,9 @@
 import { B_url } from "../config.js";
+import { getValidToken, redirectToDashboard, saveAuthSession } from "../services/auth.js";
 const form = document.querySelector("form");
 const signup = document.querySelector("#signup");
+
+if (getValidToken()) redirectToDashboard();
 
 signup.addEventListener("click", () =>{
 window.location = "signup.html"
@@ -36,11 +39,12 @@ if (!response.ok) {
   return;
 }
 
-localStorage.setItem("token", data.token);
-localStorage.setItem("name", data.name);
-localStorage.setItem("email", data.email);
+if (!saveAuthSession(data)) {
+  alert("Login did not return a valid token. Please try again.");
+  return;
+}
 
-window.location.href = "http://localhost:5174/";
+redirectToDashboard();
 // console.log(data)
 
 }

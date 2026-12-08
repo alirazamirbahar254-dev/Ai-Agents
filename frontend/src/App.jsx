@@ -1,6 +1,7 @@
 
 import './App.css';
 import {B_url} from './config.js' 
+import { getValidToken, redirectToLogin } from './services/auth.js'
 import {useEffect, useRef, useState} from 'react'
 import Sidebar from "./components/sidebar/Sidebar.jsx";
 import MessageList from "./components/MessageList.jsx";
@@ -69,6 +70,12 @@ function App (){
     }, [messages.length])
 
     const sendMessage = async () => {
+        const token = getValidToken()
+        if (!token) {
+            redirectToLogin()
+            return
+        }
+
         if (!message.trim()) return
 
         const outgoingMessage = message
@@ -89,10 +96,16 @@ function App (){
             const result = await fetch(`${B_url}/chat`, {
                 method: "POST",
                 headers: {
-                    "content-type": "application/json"
+                    "content-type": "application/json",
+                    Authorization: `Bearer ${token}`
                 },
                 body: JSON.stringify({ message: outgoingMessage, chat_id: chatId })
             })
+
+            if (result.status === 401) {
+                redirectToLogin()
+                return
+            }
 
             if (!result.ok) {
                 throw new Error(`Chat request failed with status ${result.status}`)
