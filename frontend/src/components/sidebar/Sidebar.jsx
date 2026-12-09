@@ -8,7 +8,6 @@ function Sidebar({isOpen, onToggle, chatId, isChatPending, setMessages, setChatI
 
   const [Titles, setTitles] = useState([]);
   const [showTitles, setShowTitles] = useState(true);
-  const activeChatId = Number.isInteger(chatId) && chatId > 0 ? chatId : null;
 
   
     async function fetchTitles() {
@@ -64,7 +63,7 @@ useEffect(() => {
         "switch_chat",
         "POST",
         { "content-type": "application/json" },
-        { previous_chat_id: activeChatId }
+        { previous_chat_id: chatId }
       );
       setChatId(null);
       setMessages([]);
@@ -103,13 +102,13 @@ useEffect(() => {
       <div key={chat[0]} aria-disabled={isChatPending} className={`chat_title_item px-3 py-2 mb-2 rounded-lg text-sm font-medium cursor-pointer transition-colors hover:bg-[var(--accent-soft)] ${Titles[0] === chat ? "bg-[var(--accent-soft)]" : ""}`}onClick={async () => {
         try {
           if (isChatPending) return;
-          if (chat[0] === activeChatId) return;
-          if (activeChatId !== null) {
+          if (chat[0] === chatId) return;
+          if (chatId !== null) {
             await apirequest(
               "switch_chat",
               "POST",
               { "content-type": "application/json" },
-              { previous_chat_id: activeChatId }
+              { previous_chat_id: chatId }
             );
           }
 
