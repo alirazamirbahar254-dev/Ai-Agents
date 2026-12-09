@@ -29,18 +29,17 @@ useEffect(() => {
   
     return(
         <>
-    {!isOpen && (
-      <div className="sidebar-collapse-control">
-        <button
-          id="toggle_sibar"
-          aria-label="Open sidebar"
-          aria-expanded={false}
-          onClick={onToggle}
-        >
-          <PanelLeft size={18}/>
-        </button>
-      </div>
-    )}
+    <div className={`sidebar-collapse-control ${isOpen ? "is-open" : "is-closed"}`}>
+      <button
+        id="toggle_sibar"
+        aria-label={isOpen ? "Collapse sidebar" : "Open sidebar"}
+        aria-expanded={isOpen}
+        onClick={onToggle}
+      >
+
+        <PanelLeft size={18}/>
+      </button>
+    </div>
     
     <div className={ `sidebar ${isOpen ? "flex" :"hidden"}`}>
     <div className="header">
@@ -53,21 +52,13 @@ useEffect(() => {
 
     <div className="sidebar_btn cursor-pointer">
     <button id="search"><Search size={18}/></button>
-    {isOpen && (
-      <button
-        id="toggle_sibar"
-        aria-label="Collapse sidebar"
-        aria-expanded={true}
-        onClick={onToggle}
-      >
-        <PanelLeft size={18}/>
-      </button>
-    )}
+    
     </div>
    </div>
    <div>
 
     <button id="new_chat" onClick={async () => {
+    onToggle();
     try{ 
       await apirequest("switch_chat", "POST", { "content-type": "application/json" });
       setChatId(null);
