@@ -165,11 +165,11 @@ button{
   }
 
   .app.sidebar-open .sidebar {
-    position: relative;
-    top: auto;
-    left: auto;
+    position: fixed;
+    top: 0;
+    left: 0;
     width: 100%;
-    height: auto;
+    height: 100vh;
   }
 
   .app.sidebar-open main {
