@@ -4,6 +4,9 @@ class ChatModel(BaseModel):
     message : str
     chat_id : int | None = None
 
+class SwitchChatModel(BaseModel):
+    previous_chat_id: int | None = None
+
 class RegisterModel(BaseModel):
     name: str
     email: str

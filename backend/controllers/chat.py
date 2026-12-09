@@ -7,12 +7,13 @@ import bcrypt,hmac,re
 def switch_new_chat():
         memory.clear()  # Clear the current memory when switching chats
 # craete a new function
-def create_new_chat(message):
+def create_new_chat(message, user_id=1):
     chat_title = generate_chat_title(message)  # Generate a title for the new chat
     with pool.connection() as conn:
         with conn.cursor() as cursor:
             cursor.execute(
-                "INSERT INTO chats (user_id, title) VALUES (1, %s) RETURNING id", (chat_title,)
+                "INSERT INTO chats (user_id, title) VALUES (%s, %s) RETURNING id",
+                (user_id, chat_title)
             )
 
             chat_id = cursor.fetchone()[0]
@@ -61,6 +62,30 @@ def get_chat_history(chat_id):
 
                results = cursor.fetchall()
                return [{"role": result[0], "content": result[1]} for result in results]
+
+def get_owned_chat_history(chat_id, user_id):
+     with pool.connection() as conn:
+          with conn.cursor() as cursor:
+               cursor.execute(
+                    """
+                    SELECT messages.role, messages.content
+                    FROM chats
+                    LEFT JOIN messages ON messages.chat_id = chats.id
+                    WHERE chats.id = %s AND chats.user_id = %s
+                    ORDER BY messages.created_at ASC, messages.id ASC
+                    """,
+                    (chat_id, user_id)
+               )
+               results = cursor.fetchall()
+
+               if not results:
+                    return None
+
+               return [
+                    {"role": role, "content": content}
+                    for role, content in results
+                    if role is not None
+               ]
 
           
 def register_user(name, email, password):

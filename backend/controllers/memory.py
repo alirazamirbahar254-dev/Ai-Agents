@@ -1,10 +1,10 @@
 from database.db import pool
 
-def get_memory():
+def get_memory(user_id=1):
     # Fetch all memory entries from the database
     with pool.connection() as conn:
         with conn.cursor() as cursor:
-            cursor.execute("SELECT * FROM memories where user_id = 1")  # Replace with the actual user_id if needed
+            cursor.execute("SELECT * FROM memories WHERE user_id = %s", (user_id,))
             memory_entries = cursor.fetchall()
 
     # Convert the fetched entries into a list of dictionaries
@@ -13,9 +13,10 @@ def get_memory():
 
  
        # update tables
-def update_memories (new_value, memory_id):
+def update_memories (new_value, memory_id, user_id=1):
      with pool.connection() as conn:
         with conn.cursor() as cursor:
              cursor.execute(
-                  "update memories set value = %s, updated_at = CURRENT_TIMESTAMP  where id = %s",(new_value, memory_id)
+                  "update memories set value = %s, updated_at = CURRENT_TIMESTAMP where id = %s and user_id = %s",
+                  (new_value, memory_id, user_id)
              )

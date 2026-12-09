@@ -1,15 +1,14 @@
 
 from fastapi import APIRouter, HTTPException;
 router = APIRouter()
-from controllers.chat import create_new_chat
 from agent.loop import run_agent
 from controllers.chat import create_new_chat, switch_new_chat
 from controllers.chat import save_message
 from agent.memory import save_memory
 from controllers import memory
 from controllers.chat import get_all_titles
-from controllers.chat import get_chat_history
-from schemas.schema import ChatModel,RegisterModel,LoginModel;
+from controllers.chat import get_chat_history, get_owned_chat_history
+from schemas.schema import ChatModel, RegisterModel, LoginModel, SwitchChatModel
 from controllers.chat import login_user
 from controllers.chat import register_user
 from auth import create_access_token
@@ -20,7 +19,7 @@ from fastapi import Depends
 def chat(data: ChatModel, current_user: dict = Depends(get_current_user)
 ):
     if data.chat_id is None:
-        chat_id = create_new_chat(data.message)  # Create a new chat and get its ID
+        chat_id = create_new_chat(data.message, current_user["user_id"])
     else:
         chat_id = data.chat_id
     save_message(chat_id, "user", data.message)
@@ -29,8 +28,6 @@ def chat(data: ChatModel, current_user: dict = Depends(get_current_user)
 
     response = run_agent(data.message, chat_history)
     save_message(chat_id, "assistant", response)
-    chat_history = get_chat_history(chat_id)
-    save_memory(chat_history)
 
     return {
         "response": response,
@@ -45,8 +42,24 @@ def get_memory():
 
 # switch chat endpoint
 @router.post("/switch_chat")
-def switch_chat():
-    # Clear the current memory to switch chat context
+def switch_chat(
+    data: SwitchChatModel,
+    current_user: dict = Depends(get_current_user)
+):
+    if data.previous_chat_id is not None:
+        chat_history = get_owned_chat_history(
+            data.previous_chat_id,
+            current_user["user_id"]
+        )
+        if chat_history is None:
+            raise HTTPException(status_code=404, detail="Chat not found")
+
+        save_memory(
+            chat_history,
+            user_id=current_user["user_id"],
+            chat_id=data.previous_chat_id
+        )
+
     switch_new_chat()
     return {"switch_chat": "Chat context switched successfully."}
 

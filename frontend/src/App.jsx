@@ -142,6 +142,8 @@ function App (){
                 
                 isOpen={sidebarOpen}
                 onToggle={() => setSidebarOpen((open) => !open)}
+                chatId={chatId}
+                isChatPending={messages.some((item) => item.pending)}
                 setMessages={setMessages}
                 setChatId={setChatId}
 

@@ -4,7 +4,7 @@ import { redirectToLogin } from "../../services/auth.js";
 import {Bot, Search, PanelLeft, MessageSquarePlus, CalendarClock, History, LogOut} from 'lucide-react';
 import {useEffect, useState} from 'react'
 
-function Sidebar({isOpen, onToggle, setMessages, setChatId}){
+function Sidebar({isOpen, onToggle, chatId, isChatPending, setMessages, setChatId}){
 
   const [Titles, setTitles] = useState([]);
   const [showTitles, setShowTitles] = useState(true);
@@ -57,13 +57,18 @@ useEffect(() => {
    </div>
    <div>
 
-    <button id="new_chat" onClick={async () => {
-    onToggle();
+    <button id="new_chat" disabled={isChatPending} onClick={async () => {
     try{ 
-      await apirequest("switch_chat", "POST", { "content-type": "application/json" });
+      await apirequest(
+        "switch_chat",
+        "POST",
+        { "content-type": "application/json" },
+        { previous_chat_id: chatId }
+      );
       setChatId(null);
       setMessages([]);
       setTitles(await fetchTitles());
+      onToggle();
           }catch (error) {
             console.error("Failed to switch chat context", error)
           }
@@ -94,9 +99,19 @@ useEffect(() => {
      {
       Titles.map((chat) => (
         
-      <div key={chat[0]} className={`chat_title_item px-3 py-2 mb-2 rounded-lg text-sm font-medium cursor-pointer transition-colors hover:bg-[var(--accent-soft)] ${Titles[0] === chat ? "bg-[var(--accent-soft)]" : ""}`}onClick={async () => {
+      <div key={chat[0]} aria-disabled={isChatPending} className={`chat_title_item px-3 py-2 mb-2 rounded-lg text-sm font-medium cursor-pointer transition-colors hover:bg-[var(--accent-soft)] ${Titles[0] === chat ? "bg-[var(--accent-soft)]" : ""}`}onClick={async () => {
         try {
-          
+          if (isChatPending) return;
+          if (chat[0] === chatId) return;
+          if (chatId !== null) {
+            await apirequest(
+              "switch_chat",
+              "POST",
+              { "content-type": "application/json" },
+              { previous_chat_id: chatId }
+            );
+          }
+
           const result = await apirequest( `chat_history?chat_id=${chat[0]}`, "GET", {
             "content-type": "application/json"
           });
