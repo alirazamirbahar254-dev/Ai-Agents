@@ -1,4 +1,4 @@
-export const dashboardUrl = "http://localhost:5174/";
+export const dashboardUrl = `${window.location.origin}/`;
 export const loginPageUrl = "/src/pages/signin.html";
 export const signupPageUrl = "/src/pages/signup.html";
 
@@ -14,6 +14,7 @@ export function isValidToken(token) {
             const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
             return JSON.parse(atob(padded));
         };
+        
         const header = decode(parts[0]);
         const payload = decode(parts[1]);
 
