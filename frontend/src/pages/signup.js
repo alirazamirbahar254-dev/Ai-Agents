@@ -54,7 +54,8 @@ const loginResponse = await fetch(`${B_url}/auth/login`, {
     },
     body: JSON.stringify({ email, password: password1 }),
 });
-const loginData = await loginResponse.json();
+const loginData = await loginResponse.text();
+console.log("Login response:", loginData);
 
 if (!loginResponse.ok || !saveAuthSession(loginData)) {
     alert("Account created, but automatic login failed. Please sign in.");

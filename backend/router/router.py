@@ -68,6 +68,8 @@ def register(data: RegisterModel):
     result = register_user(data.name, data.email, data.password)
     if result is False:
             return {"error": "Email already exists"}
+    if isinstance(result, dict):
+            return result
 
     return {"message": "User registered successfully"}
 

@@ -64,13 +64,14 @@ def get_chat_history(chat_id):
 
           
 def register_user(name, email, password):
+
     passwordregex = r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,64}$"
     if not re.match(passwordregex, password):
        return {"message":"🔐 Password must contain at least 8 characters, one letter, one number, and one special character."}
     
+    emailregex = r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$"
     if not re.match(emailregex, email):
-         emailregex = r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$"
-         return {"Please enter a valid 📧 Email address"}
+         return {"message":"Please enter a valid 📧 Email address"}
     
     hashed_password = bcrypt.hashpw(
         password.encode("utf-8"),
