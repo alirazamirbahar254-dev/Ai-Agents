@@ -18,6 +18,14 @@ with patch.dict(sys.modules, {"database.db": database_module}):
 
 
 class ChatMemorySwitchTests(unittest.TestCase):
+    def test_chat_titles_are_scoped_to_authenticated_user(self):
+        titles = [(42, "My chat")]
+        with patch.object(chat_api, "get_all_titles", return_value=titles) as get_titles:
+            result = chat_api.chat_titles({"user_id": 7})
+
+        get_titles.assert_called_once_with(7)
+        self.assertEqual(result, {"chat_titles": titles})
+
     def test_new_chat_switch_does_not_extract_memory(self):
         with (
             patch.object(chat_api, "save_memory") as save_memory,

@@ -45,10 +45,13 @@ def get_title(chat_id):
 
 
 # create a new function to get all title of the chat
-def get_all_titles():
+def get_all_titles(user_id=1):
       with pool.connection() as conn:
             with conn.cursor() as curser:
-                  curser.execute("select id, title from chats where user_id = 1 ORDER BY created_at DESC")
+                  curser.execute(
+                       "select id, title from chats where user_id = %s ORDER BY created_at DESC",
+                       (user_id,)
+                  )
                   results = curser.fetchall()
                   return [(result[0], result[1]) for result in results]
 

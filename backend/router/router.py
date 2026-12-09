@@ -65,8 +65,8 @@ def switch_chat(
 
 # endpoint to get all chat titles
 @router.get("/chat_titles")
-def chat_titles():  
-    titles = get_all_titles()
+def chat_titles(current_user: dict = Depends(get_current_user)):
+    titles = get_all_titles(current_user["user_id"])
     return {"chat_titles": titles}
 
 
