@@ -158,3 +158,21 @@ margin-right: 14px;
 button{
   cursor:pointer;
 }
+
+@media (max-width: 999px) {
+  .app.sidebar-open {
+    padding-left: 20px;
+  }
+
+  .app.sidebar-open .sidebar {
+    position: relative;
+    top: auto;
+    left: auto;
+    width: 100%;
+    height: auto;
+  }
+
+  .app.sidebar-open main {
+    height: auto;
+  }
+}
