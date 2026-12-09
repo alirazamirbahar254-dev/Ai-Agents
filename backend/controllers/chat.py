@@ -1,8 +1,8 @@
 from agent.memory import memory
 from database.db import pool
 from agent.llm import generate_chat_title
-import bcrypt
-import hmac
+import bcrypt,hmac,re
+
 
 def switch_new_chat():
         memory.clear()  # Clear the current memory when switching chats
@@ -64,6 +64,14 @@ def get_chat_history(chat_id):
 
           
 def register_user(name, email, password):
+    passwordregex = r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,64}$"
+    if not re.match(passwordregex, password):
+       return {"message":"🔐 Password must contain at least 8 characters, one letter, one number, and one special character."}
+    
+    if not re.match(emailregex, email):
+         emailregex = r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$"
+         return {"Please enter a valid 📧 Email address"}
+    
     hashed_password = bcrypt.hashpw(
         password.encode("utf-8"),
         bcrypt.gensalt()
@@ -95,7 +103,7 @@ def login_user(email, password):
             user = cursor.fetchone()
             if not user:
                 return False
-
+            
             stored_password = user[3]
             password_bytes = password.encode("utf-8")
             stored_hash = None
@@ -125,6 +133,7 @@ def login_user(email, password):
                     password_bytes,
                     stored_password.encode("utf-8")
                 )
+
                 if password_matches:
                     upgraded_password = bcrypt.hashpw(
                         password_bytes,
