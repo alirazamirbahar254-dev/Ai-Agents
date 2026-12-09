@@ -48,6 +48,7 @@ redirectToDashboard();
 // console.log(data)
 
 }
+
 catch(error) {
    console.error("Login failed:", error);
    alert("Unable to reach the server. Please try again.");
