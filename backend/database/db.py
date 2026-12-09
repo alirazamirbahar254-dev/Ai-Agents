@@ -14,5 +14,8 @@ pool = ConnectionPool(
         "sslmode=require"
     ),
     min_size=1,
-    max_size=5
+    max_size=5,
+    max_lifetime=300,
+    max_idle=60,
+    check=ConnectionPool.check_connection
 )

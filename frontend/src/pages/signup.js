@@ -1,10 +1,14 @@
 import { B_url } from "../config.js";
-import { getValidToken, redirectToDashboard, saveAuthSession } from "../services/auth.js";
+import { getValidToken, redirectToDashboard } from "../services/auth.js";
 
 // Get Sign Up form values 
 const signup = document.querySelector("#signup");
 const signin = document.querySelector("#signin");
-if (getValidToken()) redirectToDashboard();
+console.log("Signup JS loaded");
+if (getValidToken()) {
+    redirectToDashboard();
+}
+
 
 // Listen for Sign Up button click
 signup.addEventListener("click", async () =>{
@@ -42,37 +46,24 @@ const response = await fetch(`${B_url}/auth/register`,
 
      const data = await response.json();
 
-if (!response.ok || data.error || !data.message) {
-    alert(data.detail || data.error || "Registration failed. Please try again.");
-    return;
-}
-
-const loginResponse = await fetch(`${B_url}/auth/login`, {
-    method: "POST",
-    headers: {
-        "content-type": "application/json",
-    },
-    body: JSON.stringify({ email, password: password1 }),
-});
-const loginData = await loginResponse.text();
-console.log("Login response:", loginData);
-
-if (!loginResponse.ok || !saveAuthSession(loginData)) {
-    alert("Account created, but automatic login failed. Please sign in.");
-    window.location = "signin.html";
+if (!response.ok || data.error || data.message !== "User registered successfully") {
+   alert(data.detail || data.error || data.message || "Registration failed. Please try again.");
     return;
 }
 
 alert(data.message);
-redirectToDashboard();
+window.location.href = "signin.html";
+
 } catch (error) {
     console.error("Registration failed:", error);
     alert("Something went wrong. Please try again.");
 }
 })
 
-signin.addEventListener("click", () => {
- window.location = "signin.html"
 
-})
+signin.addEventListener("click", () => {
+    window.location.href = "signin.html";
+});
+
+
 
