@@ -1,10 +1,10 @@
 
-from fastapi import APIRouter, HTTPException;
+from fastapi import APIRouter, HTTPException
 router = APIRouter()
 from agent.loop import run_agent
-from controllers.chat import create_new_chat, switch_new_chat
+from controllers.chat import create_new_chat
 from controllers.chat import save_message
-from agent.memory import save_memory
+from agent.memory import schedule_memory_save
 from controllers import memory
 from controllers.chat import get_all_titles
 from controllers.chat import get_chat_history, get_owned_chat_history
@@ -26,7 +26,7 @@ def chat(data: ChatModel, current_user: dict = Depends(get_current_user)
     chat_history = get_chat_history(chat_id)
     # Run the agent loop with the user's message and get the response
 
-    response = run_agent(data.message, chat_history)
+    response = run_agent(chat_history, current_user["user_id"])
     save_message(chat_id, "assistant", response)
 
     return {
@@ -36,8 +36,8 @@ def chat(data: ChatModel, current_user: dict = Depends(get_current_user)
 
 # memory endpoint to get the current memory
 @router.get("/memory")
-def get_memory():
-    memory_data = memory.get_memory()
+def get_memory(current_user: dict = Depends(get_current_user)):
+    memory_data = memory.get_memory(current_user["user_id"])
     return {"memory": memory_data}
 
 # switch chat endpoint
@@ -54,13 +54,12 @@ def switch_chat(
         if chat_history is None:
             raise HTTPException(status_code=404, detail="Chat not found")
 
-        save_memory(
+        schedule_memory_save(
             chat_history,
             user_id=current_user["user_id"],
             chat_id=data.previous_chat_id
         )
 
-    switch_new_chat()
     return {"switch_chat": "Chat context switched successfully."}
 
 # endpoint to get all chat titles

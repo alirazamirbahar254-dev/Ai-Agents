@@ -1,16 +1,14 @@
 # Manages the agent loop, executes requested tools, and returns results to the LLM.
 from agent.llm import ask_agent
-from agent.memory import memory
 from agent.prompts import system_prompte
 from controllers.memory import get_memory
 from tools import TOOLS
 from tools import TOOL_DEFINITIONS 
 import json
 
-def run_agent(user_input, chat_history):
+def run_agent(chat_history, user_id):
         
-        memory.append(({"role": "user", "content": user_input}))
-        long_term_memory = get_memory()
+        long_term_memory = get_memory(user_id)
 
 # the function inported from agent.prompt file
         messages = system_prompte(long_term_memory) + chat_history

@@ -1,6 +1,6 @@
 from database.db import pool
 
-def get_memory(user_id=1):
+def get_memory(user_id):
     # Fetch all memory entries from the database
     with pool.connection() as conn:
         with conn.cursor() as cursor:
@@ -13,7 +13,7 @@ def get_memory(user_id=1):
 
  
        # update tables
-def update_memories (new_value, memory_id, user_id=1):
+def update_memories (new_value, memory_id, user_id):
      with pool.connection() as conn:
         with conn.cursor() as cursor:
              cursor.execute(

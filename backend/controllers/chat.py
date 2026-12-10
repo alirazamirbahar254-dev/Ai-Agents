@@ -1,11 +1,8 @@
-from agent.memory import memory
 from database.db import pool
 from agent.llm import generate_chat_title
 import bcrypt,hmac,re
 
 
-def switch_new_chat():
-        memory.clear()  # Clear the current memory when switching chats
 # craete a new function
 def create_new_chat(message, user_id=1):
     chat_title = generate_chat_title(message)  # Generate a title for the new chat

@@ -3,25 +3,33 @@ from database.db import pool
 from agent.prompts import duplicate_check
 from controllers.memory import get_memory
 from controllers.memory import update_memories
+from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 import json
+import logging
 from threading import Lock
 
-memory = []
+logger = logging.getLogger(__name__)
+_memory_executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="memory-extraction")
 _saved_chat_fingerprints = {}
+_pending_memory_saves = set()
 _chat_save_locks = {}
 _chat_save_locks_guard = Lock()
 
-# Save the current memory
-def save_memory(chat_history, user_id=1, chat_id=None):
+
+def _history_fingerprint(chat_history):
+    return sha256(
+        json.dumps(chat_history, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    ).hexdigest()
+
+
+def save_memory(chat_history, user_id, chat_id=None):
     cache_key = (user_id, chat_id) if chat_id is not None else None
     fingerprint = None
     save_lock = None
 
     if cache_key is not None:
-        fingerprint = sha256(
-            json.dumps(chat_history, sort_keys=True, ensure_ascii=False).encode("utf-8")
-        ).hexdigest()
+        fingerprint = _history_fingerprint(chat_history)
         with _chat_save_locks_guard:
             save_lock = _chat_save_locks.setdefault(cache_key, Lock())
 
@@ -39,6 +47,53 @@ def save_memory(chat_history, user_id=1, chat_id=None):
             save_lock.release()
 
 
+def schedule_memory_save(chat_history, user_id, chat_id):
+    fingerprint = _history_fingerprint(chat_history)
+    cache_key = (user_id, chat_id)
+    pending_key = (cache_key, fingerprint)
+
+    with _chat_save_locks_guard:
+        if (
+            _saved_chat_fingerprints.get(cache_key) == fingerprint
+            or pending_key in _pending_memory_saves
+        ):
+            return False
+
+        _pending_memory_saves.add(pending_key)
+        try:
+            _memory_executor.submit(
+                _save_memory_in_background,
+                chat_history,
+                user_id,
+                chat_id,
+                pending_key,
+            )
+        except Exception:
+            _pending_memory_saves.discard(pending_key)
+            logger.exception(
+                "Could not schedule memory extraction for user_id=%s, chat_id=%s",
+                user_id,
+                chat_id,
+            )
+            return False
+
+    return True
+
+
+def _save_memory_in_background(chat_history, user_id, chat_id, pending_key):
+    try:
+        save_memory(chat_history, user_id=user_id, chat_id=chat_id)
+    except Exception:
+        logger.exception(
+            "Memory extraction failed for user_id=%s, chat_id=%s",
+            user_id,
+            chat_id,
+        )
+    finally:
+        with _chat_save_locks_guard:
+            _pending_memory_saves.discard(pending_key)
+
+
 def _save_memory(chat_history, user_id, cache_key, fingerprint):
     agent_memory = chat_history.copy()
     extracted_data = extract_memory(agent_memory)
@@ -47,7 +102,6 @@ def _save_memory(chat_history, user_id, cache_key, fingerprint):
     duplicate_response = ask_agent(duplicate_data)
     duplicate_response = duplicate_response.choices[0].message.content
     duplicate_response = json.loads(duplicate_response)
-    print(duplicate_response)
     
     # Save the extracted memories to the database
     for memory_item in duplicate_response.get("new_memories", []):
