@@ -1,8 +1,9 @@
 from dotenv import load_dotenv
 from psycopg_pool import ConnectionPool
+from pathlib import Path
 import os
 
-load_dotenv()
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 pool = ConnectionPool(
     conninfo=(

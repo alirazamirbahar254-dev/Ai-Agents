@@ -8,6 +8,7 @@ calculator_tool = {
 
         "parameters":{
              "type":"object",
+             
         "properties":{
             "a":{
                 "type": "number"

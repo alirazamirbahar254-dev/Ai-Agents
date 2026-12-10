@@ -1,6 +1,7 @@
 import "./Sidebar.css";
 import apirequest from '../../services/api.js'
-import { redirectToLogin } from "../../services/auth.js";
+import { getValidToken, redirectToLogin } from "../../services/auth.js";
+import { B_url } from "../../config.js";
 import {Bot, Search, PanelLeft, MessageSquarePlus, CalendarClock, History, LogOut} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react'
 
@@ -8,6 +9,8 @@ function Sidebar({isOpen, onToggle, chatId, isChatPending, setMessages, setChatI
 
   const [Titles, setTitles] = useState([]);
   const [showTitles, setShowTitles] = useState(true);
+  const [connectingCalendar, setConnectingCalendar] = useState(false);
+  const [calendarConnected, setCalendarConnected] = useState(null);
   const navigationRequestRef = useRef(0);
 
   
@@ -17,6 +20,16 @@ function Sidebar({isOpen, onToggle, chatId, isChatPending, setMessages, setChatI
     }
 useEffect(() => {
     let active = true;
+
+    apirequest("google/status")
+      .then((status) => {
+        if (active) setCalendarConnected(status.connected);
+      })
+      .catch((error) => {
+        console.error("Error checking Google Calendar connection:", error);
+        if (active) setCalendarConnected(false);
+      });
+
     fetchTitles()
       .then((titles) => {
         if (active) setTitles(titles);
@@ -86,6 +99,53 @@ useEffect(() => {
       <CalendarClock size={18} />
       <span>Scheduled</span>
     </button>
+
+    {calendarConnected === false && (
+    <button
+      id="connect_calendar"
+      type="button"
+      aria-label="Connect Google Calendar"
+      disabled={connectingCalendar}
+      onClick={async () => {
+        const token = getValidToken();
+        if (!token) {
+          redirectToLogin();
+          return;
+        }
+
+        setConnectingCalendar(true);
+        try {
+          const response = await fetch(`${B_url}/google/login`, {
+            method: "GET",
+            headers: { Authorization: `Bearer ${token}` },
+            credentials: "include"
+          });
+
+          if (response.status === 401) {
+            redirectToLogin();
+            return;
+          }
+          if (!response.ok) {
+            let detail = `Google login failed with status ${response.status}`;
+            try {
+              const errorData = await response.json();
+              if (errorData.detail) detail = errorData.detail;
+            } catch {}
+            throw new Error(detail);
+          }
+
+          const data = await response.json();
+          window.location.assign(data.authorization_url);
+        } catch (error) {
+          console.error("Failed to start Google Calendar connection:", error);
+          setConnectingCalendar(false);
+        }
+      }}
+    >
+      <CalendarClock size={18} />
+      <span>{connectingCalendar ? "Connecting..." : "Connect Google Calendar"}</span>
+    </button>
+    )}
   
     <button id="History" onClick={() => {
       setShowTitles(!showTitles);

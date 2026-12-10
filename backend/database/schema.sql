@@ -1,8 +1,11 @@
 
 -- users table 
 CREATE TABLE users(id int generated always as identity  primary key,
-                name varchar(100) not null, email varchar(100) unique not null, 
-                password varchar(255) not null, created_at timestamp default current_timestamp);
+                name varchar(100) not null, email varchar(100) unique not null,
+                password varchar(255) not null, created_at timestamp default current_timestamp,
+                google_access_token text,
+                google_refresh_token text,
+                google_token_expiry timestamp);
 
 -- users conversation memory 
 CREATE TABLE memories(id int generated always as identity  primary key,

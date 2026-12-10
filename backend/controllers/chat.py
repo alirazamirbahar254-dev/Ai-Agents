@@ -2,7 +2,6 @@ from database.db import pool
 from agent.llm import generate_chat_title
 import bcrypt,hmac,re
 
-
 # craete a new function
 def create_new_chat(message, user_id=1):
     chat_title = generate_chat_title(message)  # Generate a title for the new chat

@@ -102,7 +102,7 @@ margin-right: 14px;
   display: block;
 }
 
-#new_chat, #scheduled, #History, #logout{
+#new_chat, #scheduled, #connect_calendar, #History, #logout{
   display: flex;
   width: 100%;
   height: 40px;
@@ -122,6 +122,7 @@ margin-right: 14px;
 
 #new_chat svg,
 #scheduled svg,
+#connect_calendar svg,
 #History svg,
 #logout svg{
   transform: translateX(-12px);
@@ -131,7 +132,8 @@ margin-right: 14px;
   background: var(--accent-soft);
 }
 
-#scheduled:hover{
+#scheduled:hover,
+#connect_calendar:hover{
   background: var(--accent-soft);
 }
 

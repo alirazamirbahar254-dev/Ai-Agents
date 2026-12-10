@@ -1,4 +1,6 @@
 import json
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 # the for make meaning full titles for sidebar for render to user 
 def history_title(conversation_history):
@@ -18,6 +20,7 @@ def history_title(conversation_history):
 
 # system prompte which used in file loop.py
 def system_prompte(long_term_memory):
+    today = datetime.now(ZoneInfo("Asia/Karachi")).strftime("%Y-%m-%d")
     messages = [{
            
             #  system prompte
@@ -29,7 +32,19 @@ def system_prompte(long_term_memory):
             Keep answers concise and directly answer the user's question. 
             Provide details only when requested. Whenever web search results contain relevant URLs,
             include them as clickable source links in your final answer.
-            ... Never invent URLs.\n\nUser's saved memories:\n"""+ json.dumps(long_term_memory)+""" 
+            ... Never invent URLs.
+
+            Calendar scheduling rules:
+            - Interpret natural-language dates and times in the Asia/Karachi timezone.
+            - Convert dates to YYYY-MM-DD and times to 24-hour HH:MM before calling create_event.
+            - Today is "{today}" in Asia/Karachi; use it for relative dates.
+            - Ask only for genuinely missing event title, date, or start time.
+            - Do not ask the user to confirm details they already supplied.
+            - Preserve supplied duration; if no duration was supplied, use 60 minutes.
+            - Before create_event, use the tool result to inform the user if the time is occupied and offer suggested alternative times. Do not create an overlapping event.
+
+            User's saved memories:
+""".replace("{today}", today) + json.dumps(long_term_memory)+""" 
             You have access to the user's saved long-term memories and profile information.
             Follow these rules strictly:
             1. Use saved memories internally to understand the user's background, preferences, interests, and ongoing projects.
