@@ -115,6 +115,23 @@ useEffect(() => {
 
         setConnectingCalendar(true);
         try {
+          const isLocal = window.location.hostname === "localhost" ||
+            window.location.hostname === "127.0.0.1";
+          if (!isLocal) {
+            const form = document.createElement("form");
+            form.method = "POST";
+            form.action = `${B_url}/google/login`;
+
+            const tokenInput = document.createElement("input");
+            tokenInput.type = "hidden";
+            tokenInput.name = "access_token";
+            tokenInput.value = token;
+            form.appendChild(tokenInput);
+            document.body.appendChild(form);
+            form.submit();
+            return;
+          }
+
           const response = await fetch(`${B_url}/google/login`, {
             method: "GET",
             headers: { Authorization: `Bearer ${token}` },
@@ -130,7 +147,9 @@ useEffect(() => {
             try {
               const errorData = await response.json();
               if (errorData.detail) detail = errorData.detail;
-            } catch {}
+            } catch {
+              console.warn("Could not parse Google login error response");
+            }
             throw new Error(detail);
           }
 
