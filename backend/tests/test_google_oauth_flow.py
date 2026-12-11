@@ -163,6 +163,81 @@ class GoogleOAuthFlowTests(unittest.TestCase):
                 self.assertNotIn("state-123", diagnostic_output)
                 self.assertNotIn("oauth-jwt", diagnostic_output)
 
+    def test_production_browser_flow_uses_secure_cross_site_cookies(self):
+        frontend_url = "https://frontend.example.com"
+        api_url = "https://api.example.com"
+        redirect_uri = f"{api_url}/google/callback"
+
+        with patch.dict(os.environ, {
+            "GOOGLE_ENVIRONMENT": "production",
+            "GOOGLE_REDIRECT_URI_PRODUCTION": redirect_uri,
+            "FRONTEND_URL": frontend_url,
+            "COOKIE_SECURE": "false",
+        }, clear=False):
+            import config
+            config = importlib.reload(config)
+            self.assertEqual(config.GOOGLE_REDIRECT_URI, redirect_uri)
+
+            app = FastAPI()
+            app.include_router(google_router.router)
+            app.dependency_overrides[google_router.get_current_user] = lambda: {"user_id": 2}
+            credentials = MagicMock(token="access-token", refresh_token="refresh-token", expiry=None)
+
+            with patch.object(
+                google_router,
+                "google_login",
+                return_value=("https://accounts.google.com/o/oauth2/auth", "state-123", "pkce-verifier"),
+            ), patch.object(
+                google_router,
+                "create_access_token",
+                return_value="oauth-jwt",
+            ), patch.object(
+                google_router,
+                "verify_token",
+                return_value={"user_id": 2, "oauth_state": "state-123"},
+            ) as verify_token, patch.object(
+                google_router,
+                "google_callback",
+                return_value=credentials,
+            ) as google_exchange, patch.object(
+                google_router,
+                "save_google_tokens",
+            ):
+                with TestClient(app, base_url=api_url) as client:
+                    login_response = client.get(
+                        "/google/login",
+                        headers={"Origin": frontend_url},
+                    )
+                    self.assertEqual(login_response.status_code, 200)
+
+                    for cookie_name in ("oauth_state", "oauth_user", "oauth_code_verifier"):
+                        cookie_header = next(
+                            value for value in login_response.headers.get_list("set-cookie")
+                            if value.startswith(f"{cookie_name}=")
+                        )
+                        self.assertIn("HttpOnly", cookie_header)
+                        self.assertIn("Secure", cookie_header)
+                        self.assertIn("SameSite=none", cookie_header)
+                        self.assertIn("Path=/", cookie_header)
+                        self.assertNotIn("Domain=", cookie_header)
+                        self.assertIn(cookie_name, client.cookies)
+
+                    callback_response = client.get(
+                        f"{redirect_uri}?code=code&state=state-123",
+                        follow_redirects=False,
+                    )
+
+                self.assertEqual(callback_response.status_code, 302)
+                verify_token.assert_called_once_with("oauth-jwt")
+                google_exchange.assert_called_once_with("code", "state-123", "pkce-verifier")
+                self.assertTrue(all(
+                    "Secure" in value and "SameSite=none" in value
+                    for value in callback_response.headers.get_list("set-cookie")
+                ))
+
+        import config
+        importlib.reload(config)
+
     def test_callback_saves_credentials_and_redirects_to_frontend(self):
         scope = {
             "type": "http",

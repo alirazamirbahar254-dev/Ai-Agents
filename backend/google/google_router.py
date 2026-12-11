@@ -12,6 +12,13 @@ import logging
 logger = logging.getLogger(__name__)
 
 
+def _oauth_cookie_policy():
+    from config import GOOGLE_ENVIRONMENT
+
+    is_production = GOOGLE_ENVIRONMENT == "production"
+    return is_production, "none" if is_production else "lax"
+
+
 def _safe_invalid_grant_reason(exc: InvalidGrantError) -> str:
     description = getattr(exc, "description", None)
     if not isinstance(description, str):
@@ -45,16 +52,14 @@ def login(request: Request, current_user: dict = Depends(get_current_user)):
     })
     
     response = JSONResponse({"authorization_url": authorization_url})
-    from config import GOOGLE_ENVIRONMENT, GOOGLE_REDIRECT_URI
-    cookie_secure = (
-        os.getenv("COOKIE_SECURE", "true" if GOOGLE_ENVIRONMENT == "production" else "false").lower() == "true"
-    )
+    from config import GOOGLE_REDIRECT_URI
+    cookie_secure, cookie_samesite = _oauth_cookie_policy()
     response.set_cookie(
         key="oauth_state",
         value=state,
         httponly=True,
         secure=cookie_secure,
-        samesite="lax",
+        samesite=cookie_samesite,
         path="/",
         max_age=600
     )
@@ -63,7 +68,7 @@ def login(request: Request, current_user: dict = Depends(get_current_user)):
     value=oauth_token,
     httponly=True,
     secure=cookie_secure,
-    samesite="lax",
+    samesite=cookie_samesite,
     path="/",
     max_age=600
 )
@@ -72,17 +77,18 @@ def login(request: Request, current_user: dict = Depends(get_current_user)):
         value=code_verifier,
         httponly=True,
         secure=cookie_secure,
-        samesite="lax",
+        samesite=cookie_samesite,
         path="/",
         max_age=600
     )
     logger.info(
     "Google OAuth cookies issued api_host=%s redirect_host=%s oauth_state_cookie_set=%s "
-    "oauth_code_verifier_cookie_set=%s domain=host-only path=/ samesite=lax secure=%s",
+    "oauth_code_verifier_cookie_set=%s domain=host-only path=/ samesite=%s secure=%s",
         request.url.hostname,
     urlsplit(GOOGLE_REDIRECT_URI).hostname,
         True,
         True,
+        cookie_samesite,
         cookie_secure,
     )
     return response
@@ -164,9 +170,7 @@ def callback(
         ) from exc
 
     from config import GOOGLE_ENVIRONMENT
-    cookie_secure = (
-        os.getenv("COOKIE_SECURE", "true" if GOOGLE_ENVIRONMENT == "production" else "false").lower() == "true"
-    )
+    cookie_secure, cookie_samesite = _oauth_cookie_policy()
     if GOOGLE_ENVIRONMENT == "production":
         frontend_url = os.getenv(
             "FRONTEND_URL",
@@ -175,8 +179,8 @@ def callback(
     else:
         frontend_url = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
     redirect_response = RedirectResponse(frontend_url + "/", status_code=302)
-    redirect_response.delete_cookie("oauth_state", secure=cookie_secure, samesite="lax", path="/")
-    redirect_response.delete_cookie("oauth_user", secure=cookie_secure, samesite="lax", path="/")
-    redirect_response.delete_cookie("oauth_code_verifier", secure=cookie_secure, samesite="lax", path="/")
+    redirect_response.delete_cookie("oauth_state", secure=cookie_secure, samesite=cookie_samesite, path="/")
+    redirect_response.delete_cookie("oauth_user", secure=cookie_secure, samesite=cookie_samesite, path="/")
+    redirect_response.delete_cookie("oauth_code_verifier", secure=cookie_secure, samesite=cookie_samesite, path="/")
     return redirect_response
 
