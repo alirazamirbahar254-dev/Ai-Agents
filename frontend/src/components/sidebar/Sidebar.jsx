@@ -104,7 +104,7 @@ useEffect(() => {
     <button
       id="connect_calendar"
       type="button"
-      aria-label={calendarConnected ? "Reconnect-Connect" : "Google-Calendar"}
+      aria-label={calendarConnected ? "Reconnect-Connect" : "google-Calendar"}
       disabled={connectingCalendar}
       onClick={async () => {
         const token = getValidToken();
