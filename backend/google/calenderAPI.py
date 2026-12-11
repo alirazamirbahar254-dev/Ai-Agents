@@ -4,6 +4,7 @@ from google.google_db import (
     GoogleRefreshError,
     GoogleTokenMissingError,
 )
+from google.google_services import get_google_calendar_service
 import psycopg
 from config import GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
 from datetime import datetime, timedelta
@@ -12,8 +13,23 @@ from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 from zoneinfo import ZoneInfo
 import logging
+import json
 
 logger = logging.getLogger(__name__)
+
+def _has_google_error_reason(exc, expected_reason):
+    try:
+        error = json.loads(exc.content).get("error")
+    except (AttributeError, TypeError, ValueError):
+        return False
+
+    if not isinstance(error, dict):
+        return False
+    details = error.get("errors", [])
+    return isinstance(details, list) and any(
+        isinstance(detail, dict) and detail.get("reason") == expected_reason
+        for detail in details
+    )
 
 
 def _parse_google_datetime(value):
@@ -87,6 +103,7 @@ def google_create_event(user_id, event_data):
             client_id=GOOGLE_CLIENT_ID,
             client_secret=GOOGLE_CLIENT_SECRET,
         )
+
         credentials = refresh_google_token(credentials, user_id)
         service = build("calendar", "v3", credentials=credentials)
 
@@ -158,8 +175,10 @@ def google_create_event(user_id, event_data):
         logger.exception("Google Calendar API error for user_id=%s, status=%s", user_id, status_code)
         if status_code == 401:
             detail = "Google authentication was rejected. Reconnect Google Calendar and try again."
+        elif status_code == 403 and _has_google_error_reason(exc, "insufficientPermissions"):
+            detail = "Google Calendar availability permission is missing. Reconnect Google Calendar and approve the availability permission."
         elif status_code == 403:
-            detail = "Google Calendar access was denied. Check OAuth permissions and API access."
+            detail = "Google Calendar API access was denied. Check that the Calendar API is enabled and authorized."
         elif status_code == 429:
             detail = "Google Calendar API quota was exceeded. Try again later."
         else:
@@ -174,3 +193,45 @@ def google_create_event(user_id, event_data):
             "success": False,
             "error": f"{type(exc).__name__}: {exc}",
         }
+
+# to read the saved information retrive and show to user 
+def google_read_events(user_id, event_data):
+    try:
+
+#Google Calendar se events fetch karna.
+        service, credentials = get_google_calendar_service(user_id)
+        events_result = service.events().list(
+            calendarId="primary",
+            timeMin=event_data["min_time"],
+            timeMax=event_data["max_time"],
+            maxResults=event_data["max_results"],
+            q=event_data.get("query"),
+            singleEvents=True,
+            orderBy="startTime"
+        ).execute()           
+
+#events ko extract karke return
+        items = events_result.get("items", [])
+
+        return {
+            "success": True,
+            "events": [
+                {
+                    "id": event["id"],
+                    "summary": event.get("summary", "No title"),
+                    "start": event.get("start", {}),
+                    "end": event.get("end", {}),
+                    "link": event.get("htmlLink")
+                }
+                for event in items
+            ]
+        }
+
+
+    except Exception as error:
+        logger.exception("Google Calendar read events failed")
+
+        return {
+            "success": False,
+            "message": str(error)
+        }       

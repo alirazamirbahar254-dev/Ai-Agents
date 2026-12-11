@@ -6,6 +6,16 @@ from config import (
     GOOGLE_REDIRECT_URI
 )
 
+GOOGLE_SCOPES = [
+    "https://www.googleapis.com/auth/calendar.events",
+    "https://www.googleapis.com/auth/calendar.freebusy",
+]
+
+
+class GoogleOAuthPermissionError(RuntimeError):
+    pass
+
+
 #Authorization URL generate karta hai.
 def google_login(): 
     if not GOOGLE_CLIENT_ID or not GOOGLE_CLIENT_SECRET or not GOOGLE_REDIRECT_URI:
@@ -26,7 +36,7 @@ def google_login():
                 "redirect_uris": [redirect_uri]
             }
         },
-        scopes=["https://www.googleapis.com/auth/calendar.events"]
+        scopes=GOOGLE_SCOPES
     )
 
 # permisions
@@ -38,12 +48,14 @@ def google_login():
         prompt="consent"
     )
 
-    return authorization_url, state
+    return authorization_url, state, flow.code_verifier
 
 #Authorization code ko tokens mein exchange karta hai.
-def google_callback(code: str, state: str):
+def google_callback(code: str, state: str, code_verifier: str):
     if not GOOGLE_CLIENT_ID or not GOOGLE_CLIENT_SECRET or not GOOGLE_REDIRECT_URI:
         raise RuntimeError("Google OAuth is not configured: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_REDIRECT_URI are required")
+    if not code_verifier:
+        raise ValueError("Google OAuth code verifier is required")
 
     client_id = GOOGLE_CLIENT_ID
     client_secret = GOOGLE_CLIENT_SECRET
@@ -59,8 +71,10 @@ def google_callback(code: str, state: str):
                 "redirect_uris": [redirect_uri]
             }
         },
-        scopes=["https://www.googleapis.com/auth/calendar.events"],
-        state=state
+        scopes=GOOGLE_SCOPES,
+        state=state,
+        code_verifier=code_verifier,
+        autogenerate_code_verifier=False,
     )
 
     flow.redirect_uri = redirect_uri
@@ -69,4 +83,16 @@ def google_callback(code: str, state: str):
     credentials = flow.credentials
     if not credentials.token:
         raise RuntimeError("Google did not return an access token")
+    granted_scopes = credentials.granted_scopes or []
+    if isinstance(granted_scopes, str):
+        granted_scopes = granted_scopes.split()
+    granted_scopes = set(granted_scopes)
+    if not set(GOOGLE_SCOPES).issubset(granted_scopes):
+        raise GoogleOAuthPermissionError(
+            "Google did not grant all required Calendar permissions; reconnect and approve the availability permission."
+        )
+    if not credentials.refresh_token:
+        raise GoogleOAuthPermissionError(
+            "Google did not issue a refresh token for the updated Calendar permissions; reconnect and approve access."
+        )
     return credentials

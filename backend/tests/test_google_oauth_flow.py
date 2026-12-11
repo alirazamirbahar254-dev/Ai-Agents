@@ -18,7 +18,7 @@ class GoogleOAuthFlowTests(unittest.TestCase):
         with patch.object(
             google_router,
             "google_login",
-            return_value=("https://accounts.google.com/o/oauth2/auth", "state-123"),
+            return_value=("https://accounts.google.com/o/oauth2/auth", "state-123", "pkce-verifier"),
         ), patch.object(
             google_router,
             "create_access_token",
@@ -43,6 +43,14 @@ class GoogleOAuthFlowTests(unittest.TestCase):
         cookie_headers = response.headers.getlist("set-cookie")
         self.assertTrue(any("oauth_state=state-123" in value for value in cookie_headers))
         self.assertTrue(any("oauth_user=oauth-jwt" in value for value in cookie_headers))
+        verifier_cookie = next(
+            value for value in cookie_headers if value.startswith("oauth_code_verifier=")
+        )
+        self.assertIn("HttpOnly", verifier_cookie)
+        self.assertIn("Path=/", verifier_cookie)
+        self.assertIn("SameSite=lax", verifier_cookie)
+        self.assertIn("Max-Age=600", verifier_cookie)
+        self.assertNotIn("Domain=", verifier_cookie)
 
     def test_local_browser_flow_sends_host_only_state_cookie_to_callback(self):
         local_redirect_uri = "http://localhost:8000/google/callback"
@@ -63,7 +71,7 @@ class GoogleOAuthFlowTests(unittest.TestCase):
             with patch.object(
                 google_router,
                 "google_login",
-                return_value=("https://accounts.google.com/o/oauth2/auth", "state-123"),
+                return_value=("https://accounts.google.com/o/oauth2/auth", "state-123", "pkce-verifier"),
             ), patch.object(
                 google_router,
                 "create_access_token",
@@ -94,6 +102,15 @@ class GoogleOAuthFlowTests(unittest.TestCase):
                         self.assertIn("SameSite=lax", state_cookie_header)
                         self.assertNotIn("; Secure", state_cookie_header)
                         self.assertIn("oauth_state", client.cookies)
+                        self.assertIn("oauth_code_verifier", client.cookies)
+                        verifier_cookie_header = next(
+                            value for value in login_response.headers.get_list("set-cookie")
+                            if value.startswith("oauth_code_verifier=")
+                        )
+                        self.assertIn("Path=/", verifier_cookie_header)
+                        self.assertNotIn("Domain=", verifier_cookie_header)
+                        self.assertIn("SameSite=lax", verifier_cookie_header)
+                        self.assertNotIn("; Secure", verifier_cookie_header)
 
                         mismatched_host_response = client.get(
                             "http://127.0.0.1:8000/google/callback?code=code&state=state-123",
@@ -112,7 +129,12 @@ class GoogleOAuthFlowTests(unittest.TestCase):
                             header.startswith("oauth_state=") and "Max-Age=0" in header
                             for header in deletion_headers
                         ))
+                        self.assertTrue(any(
+                            header.startswith("oauth_code_verifier=") and "Max-Age=0" in header
+                            for header in deletion_headers
+                        ))
                         self.assertNotIn("oauth_state", client.cookies)
+                        self.assertNotIn("oauth_code_verifier", client.cookies)
 
                         replay_response = client.get(
                             f"{config.GOOGLE_REDIRECT_URI}?code=code&state=state-123",
@@ -120,12 +142,13 @@ class GoogleOAuthFlowTests(unittest.TestCase):
                         )
                         self.assertEqual(replay_response.status_code, 400)
                         self.assertEqual(replay_response.json()["detail"], "Invalid state token")
-                        google_exchange.assert_called_once_with("code", "state-123")
+                        google_exchange.assert_called_once_with("code", "state-123", "pkce-verifier")
                         save_tokens.assert_called_once_with(2, credentials)
 
                 diagnostic_output = "\n".join(diagnostics.output)
                 self.assertIn(
                     "api_host=localhost redirect_host=localhost oauth_state_cookie_set=True "
+                    "oauth_code_verifier_cookie_set=True "
                     "domain=host-only path=/ samesite=lax secure=False",
                     diagnostic_output,
                 )
@@ -145,7 +168,10 @@ class GoogleOAuthFlowTests(unittest.TestCase):
             "type": "http",
             "method": "GET",
             "path": "/google/callback",
-            "headers": [(b"cookie", b"oauth_state=state-123; oauth_user=oauth-jwt")],
+            "headers": [(
+                b"cookie",
+                b"oauth_state=state-123; oauth_user=oauth-jwt; oauth_code_verifier=pkce-verifier",
+            )],
             "query_string": b"",
             "server": ("localhost", 8000),
             "client": ("127.0.0.1", 1234),
@@ -162,26 +188,88 @@ class GoogleOAuthFlowTests(unittest.TestCase):
             google_router,
             "google_callback",
             return_value=credentials,
-        ), patch.object(
+        ) as google_exchange, patch.object(
             google_router,
             "save_google_tokens",
         ) as save_tokens:
             result = google_router.callback("code", "state-123", request)
 
         save_tokens.assert_called_once_with(2, credentials)
+        google_exchange.assert_called_once_with("code", "state-123", "pkce-verifier")
         self.assertEqual(result.status_code, 302)
         self.assertEqual(result.headers["location"], "http://localhost:5173/")
         self.assertTrue(any(
             value.startswith("oauth_state=") and "Max-Age=0" in value
             for value in result.headers.getlist("set-cookie")
         ))
+        self.assertTrue(any(
+            value.startswith("oauth_code_verifier=") and "Max-Age=0" in value
+            for value in result.headers.getlist("set-cookie")
+        ))
+
+    def test_callback_rejects_missing_pkce_verifier_without_exchanging_code(self):
+        request = Request({
+            "type": "http",
+            "method": "GET",
+            "path": "/google/callback",
+            "headers": [(b"cookie", b"oauth_state=state-123; oauth_user=oauth-jwt")],
+            "query_string": b"",
+            "server": ("localhost", 8000),
+            "client": ("127.0.0.1", 1234),
+            "scheme": "http",
+        })
+
+        with patch.object(
+            google_router,
+            "verify_token",
+            return_value={"user_id": 2, "oauth_state": "state-123"},
+        ), patch.object(google_router, "google_callback") as exchange:
+            with self.assertRaises(HTTPException) as error:
+                google_router.callback("code", "state-123", request)
+
+        self.assertEqual(error.exception.status_code, 400)
+        self.assertIn("code verifier is missing", error.exception.detail)
+        exchange.assert_not_called()
+
+    def test_callback_preserves_existing_tokens_when_new_scope_is_not_granted(self):
+        request = Request({
+            "type": "http",
+            "method": "GET",
+            "path": "/google/callback",
+            "headers": [(
+                b"cookie",
+                b"oauth_state=state-123; oauth_user=oauth-jwt; oauth_code_verifier=pkce-verifier",
+            )],
+            "query_string": b"",
+            "server": ("localhost", 8000),
+            "client": ("127.0.0.1", 1234),
+            "scheme": "http",
+        })
+
+        with patch.object(
+            google_router,
+            "verify_token",
+            return_value={"user_id": 2, "oauth_state": "state-123"},
+        ), patch.object(
+            google_router,
+            "google_callback",
+            side_effect=google_router.GoogleOAuthPermissionError("required scope missing"),
+        ), patch.object(google_router, "save_google_tokens") as save_tokens:
+            with self.assertRaises(HTTPException) as error:
+                google_router.callback("code", "state-123", request)
+
+        self.assertEqual(error.exception.status_code, 400)
+        save_tokens.assert_not_called()
 
     def test_invalid_grant_is_reported_as_bad_request_without_sensitive_logging(self):
         scope = {
             "type": "http",
             "method": "GET",
             "path": "/google/callback",
-            "headers": [(b"cookie", b"oauth_state=state-123; oauth_user=oauth-jwt")],
+            "headers": [(
+                b"cookie",
+                b"oauth_state=state-123; oauth_user=oauth-jwt; oauth_code_verifier=pkce-verifier",
+            )],
             "query_string": b"",
             "server": ("localhost", 8000),
             "client": ("127.0.0.1", 1234),
@@ -203,7 +291,7 @@ class GoogleOAuthFlowTests(unittest.TestCase):
 
         self.assertEqual(error.exception.status_code, 400)
         self.assertIn("already used", error.exception.detail)
-        exchange.assert_called_once_with("authorization-code", "state-123")
+        exchange.assert_called_once_with("authorization-code", "state-123", "pkce-verifier")
         log_output = "\n".join(diagnostics.output)
         self.assertIn("provider_reason=authorization_code_replayed", log_output)
         self.assertNotIn("authorization-code", log_output)
@@ -269,20 +357,69 @@ class GoogleOAuthFlowTests(unittest.TestCase):
                 importlib.reload(google_oauth)
 
                 flow = MagicMock()
+                flow.code_verifier = "pkce-verifier"
                 flow.authorization_url.return_value = ("https://accounts.google.com/o/oauth2/auth", "state")
                 credentials = MagicMock(token="access-token")
+                credentials.refresh_token = "refresh-token"
+                credentials.granted_scopes = " ".join([
+                    "https://www.googleapis.com/auth/calendar.events",
+                    "https://www.googleapis.com/auth/calendar.freebusy",
+                ])
                 flow.credentials = credentials
 
                 with patch.object(
                     google_oauth.Flow,
                     "from_client_config",
                     return_value=flow,
-                ):
+                ) as flow_factory:
                     google_oauth.google_login()
-                    google_oauth.google_callback("code", "state")
+                    google_oauth.google_callback("code", "state", "pkce-verifier")
 
                 self.assertEqual(flow.redirect_uri, expected_uri)
                 flow.fetch_token.assert_called_once_with(code="code")
+                callback_call = flow_factory.call_args
+                self.assertEqual(callback_call.kwargs["code_verifier"], "pkce-verifier")
+                self.assertFalse(callback_call.kwargs["autogenerate_code_verifier"])
+                expected_scopes = [
+                    "https://www.googleapis.com/auth/calendar.events",
+                    "https://www.googleapis.com/auth/calendar.freebusy",
+                ]
+                self.assertEqual(
+                    [call.kwargs["scopes"] for call in flow_factory.call_args_list],
+                    [expected_scopes, expected_scopes],
+                )
+
+    def test_callback_rejects_old_or_incomplete_scopes_without_refresh_token(self):
+        import google.google_oauth as google_oauth
+
+        flow = MagicMock()
+        flow.credentials = MagicMock(
+            token="access-token",
+            refresh_token="refresh-token",
+            granted_scopes=["https://www.googleapis.com/auth/calendar.events"],
+        )
+
+        with patch.object(google_oauth.Flow, "from_client_config", return_value=flow):
+            with self.assertRaises(google_oauth.GoogleOAuthPermissionError) as error:
+                google_oauth.google_callback("code", "state", "pkce-verifier")
+
+        self.assertIn("did not grant all required Calendar permissions", str(error.exception))
+
+    def test_callback_does_not_reuse_old_refresh_token_for_scope_upgrade(self):
+        import google.google_oauth as google_oauth
+
+        flow = MagicMock()
+        flow.credentials = MagicMock(
+            token="access-token",
+            refresh_token=None,
+            granted_scopes=google_oauth.GOOGLE_SCOPES,
+        )
+
+        with patch.object(google_oauth.Flow, "from_client_config", return_value=flow):
+            with self.assertRaises(google_oauth.GoogleOAuthPermissionError) as error:
+                google_oauth.google_callback("code", "state", "pkce-verifier")
+
+        self.assertIn("did not issue a refresh token", str(error.exception))
 
 
 if __name__ == "__main__":

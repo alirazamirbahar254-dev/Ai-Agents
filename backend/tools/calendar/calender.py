@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta
 from google.calenderAPI import google_create_event
 
 calender_tool = {
@@ -21,10 +22,6 @@ calender_tool = {
         }
     }
 }
-            
-            
-
-from datetime import datetime, timedelta
 
 def create_event(user_id: int, title: str, date: str, time: str, duration: int = None):
 
@@ -36,4 +33,6 @@ def create_event(user_id: int, title: str, date: str, time: str, duration: int =
     }
 
     return google_create_event(user_id, event_data)
+
+
    

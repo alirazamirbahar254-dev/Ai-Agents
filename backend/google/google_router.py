@@ -5,7 +5,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 import os
 from urllib.parse import urlsplit
 from oauthlib.oauth2.rfc6749.errors import InvalidGrantError
-from .google_oauth import google_login, google_callback
+from .google_oauth import GoogleOAuthPermissionError, google_login, google_callback
 from .google_db import save_google_tokens
 import logging
 
@@ -38,7 +38,7 @@ def _safe_invalid_grant_reason(exc: InvalidGrantError) -> str:
 @router.get("/google/login")
 def login(request: Request, current_user: dict = Depends(get_current_user)):
     user_id = current_user["user_id"]
-    authorization_url, state = google_login() #state → OAuth security verification.
+    authorization_url, state, code_verifier = google_login() #state → OAuth security verification.
     oauth_token = create_access_token({
     "user_id": user_id,
     "oauth_state": state
@@ -67,11 +67,21 @@ def login(request: Request, current_user: dict = Depends(get_current_user)):
     path="/",
     max_age=600
 )
+    response.set_cookie(
+        key="oauth_code_verifier",
+        value=code_verifier,
+        httponly=True,
+        secure=cookie_secure,
+        samesite="lax",
+        path="/",
+        max_age=600
+    )
     logger.info(
     "Google OAuth cookies issued api_host=%s redirect_host=%s oauth_state_cookie_set=%s "
-    "domain=host-only path=/ samesite=lax secure=%s",
+    "oauth_code_verifier_cookie_set=%s domain=host-only path=/ samesite=lax secure=%s",
         request.url.hostname,
     urlsplit(GOOGLE_REDIRECT_URI).hostname,
+        True,
         True,
         cookie_secure,
     )
@@ -98,13 +108,16 @@ def callback(
     
     saved_state = request.cookies.get("oauth_state")
     oauth_user = request.cookies.get("oauth_user")
+    code_verifier = request.cookies.get("oauth_code_verifier")
     state_cookie_present = saved_state is not None
     state_matches = bool(saved_state and saved_state == state)
     logger.info(
-        "Google OAuth callback state check host=%s oauth_state_cookie_present=%s state_matches=%s",
+        "Google OAuth callback state check host=%s oauth_state_cookie_present=%s state_matches=%s "
+        "oauth_code_verifier_cookie_present=%s",
         request.url.hostname,
         state_cookie_present,
         state_matches,
+        code_verifier is not None,
     )
 
     if not state_matches:
@@ -113,11 +126,18 @@ def callback(
 
     if not payload or payload.get("oauth_state") != state:
         raise HTTPException(status_code=400, detail="Invalid OAuth token")
+    if not code_verifier:
+        raise HTTPException(
+            status_code=400,
+            detail="Google OAuth code verifier is missing; start Google login again.",
+        )
 
     user_id = payload["user_id"]
 
     try:
-        credentials = google_callback(code, state)
+        credentials = google_callback(code, state, code_verifier)
+    except GoogleOAuthPermissionError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except InvalidGrantError as exc:
         logger.warning(
             "Google OAuth token exchange rejected authorization code provider_reason=%s",
@@ -157,4 +177,5 @@ def callback(
     redirect_response = RedirectResponse(frontend_url + "/", status_code=302)
     redirect_response.delete_cookie("oauth_state", secure=cookie_secure, samesite="lax", path="/")
     redirect_response.delete_cookie("oauth_user", secure=cookie_secure, samesite="lax", path="/")
+    redirect_response.delete_cookie("oauth_code_verifier", secure=cookie_secure, samesite="lax", path="/")
     return redirect_response

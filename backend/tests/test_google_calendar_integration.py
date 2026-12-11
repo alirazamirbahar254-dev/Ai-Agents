@@ -1,7 +1,11 @@
 import os
+import json
 import unittest
 from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock, patch
+
+from googleapiclient.errors import HttpError
+from httplib2 import Response
 
 os.environ.setdefault("JWT_SECRET", "test-secret")
 os.environ.setdefault("GOOGLE_CLIENT_ID", "test-client")
@@ -107,6 +111,48 @@ class GoogleCalendarIntegrationTests(unittest.TestCase):
 
         self.assertTrue(result["occupied"])
         self.assertIn("suggested_alternatives", result)
+        service.events().insert.assert_not_called()
+
+    def test_insufficient_calendar_permissions_request_reconnection(self):
+        stored = (
+            "access",
+            "refresh",
+            datetime.now(timezone.utc) + timedelta(hours=1),
+        )
+        credentials = MagicMock()
+        credentials.expired = False
+        credentials.refresh_token = "refresh"
+
+        service = MagicMock()
+        permission_error = HttpError(
+            Response({"status": "403"}),
+            json.dumps({
+                "error": {
+                    "code": 403,
+                    "message": "Insufficient Permission",
+                    "errors": [{
+                        "domain": "global",
+                        "reason": "insufficientPermissions",
+                        "message": "Insufficient Permission",
+                    }],
+                },
+            }).encode(),
+        )
+        service.freebusy.return_value.query.return_value.execute.side_effect = permission_error
+
+        with patch.object(calenderAPI, "get_google_credentials", return_value=stored), patch.object(
+            calenderAPI, "refresh_google_token", return_value=credentials
+        ), patch.object(calenderAPI, "build", return_value=service):
+            result = calenderAPI.google_create_event(42, {
+                "title": "Permission test",
+                "date": "2026-12-12",
+                "time": "18:00",
+                "duration": 15,
+            })
+
+        self.assertFalse(result["success"])
+        self.assertIn("Reconnect Google Calendar", result["error"])
+        self.assertIn("availability permission", result["error"])
         service.events().insert.assert_not_called()
 
 

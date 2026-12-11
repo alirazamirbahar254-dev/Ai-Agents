@@ -24,8 +24,11 @@ def run_agent(chat_history, user_id):
             for tool_call in response.choices[0].message.tool_calls:
                 tool_name = tool_call.function.name
                 args = json.loads(tool_call.function.arguments)
-                if tool_name == "create_event":
+
+                # Pass authenticated user_id to calendar tools
+                if tool_name in ["create_event", "read_events"]:
                     args["user_id"] = user_id
+
                 print(f"{tool_name} tool executed!")
                 print("Tool arguments:", args)
                 result = TOOLS[tool_name]["function"](**args)

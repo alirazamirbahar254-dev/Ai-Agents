@@ -1,6 +1,7 @@
 from tools.math.calculator import calculator_tool,calculator;
 from tools.web.web_search import web_search_tool, web_search;
 from tools.calendar.calender import calender_tool,create_event;
+from tools.calendar.read import read_tool,read_events;
 
 TOOLS = {
 
@@ -15,10 +16,14 @@ TOOLS = {
     },
 
     "create_event": {
-    "function": create_event,
-    "definition": calender_tool
+        "function": create_event,
+        "definition": calender_tool
     },
 
+    "read_events": {
+        "function": read_events,
+        "definition": read_tool
+    },
     
 }
 

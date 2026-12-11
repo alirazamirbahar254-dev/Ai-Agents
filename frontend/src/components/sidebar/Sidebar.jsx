@@ -100,11 +100,11 @@ useEffect(() => {
       <span>Scheduled</span>
     </button>
 
-    {calendarConnected === false && (
+    {calendarConnected !== null && (
     <button
       id="connect_calendar"
       type="button"
-      aria-label="Connect Google Calendar"
+      aria-label={calendarConnected ? "Reconnect Google Calendar" : "Connect Google Calendar"}
       disabled={connectingCalendar}
       onClick={async () => {
         const token = getValidToken();
@@ -143,7 +143,13 @@ useEffect(() => {
       }}
     >
       <CalendarClock size={18} />
-      <span>{connectingCalendar ? "Connecting..." : "Connect Google Calendar"}</span>
+      <span>
+        {connectingCalendar
+          ? "Connecting..."
+          : calendarConnected
+            ? "Reconnect Google Calendar"
+            : "Connect Google Calendar"}
+      </span>
     </button>
     )}
   
