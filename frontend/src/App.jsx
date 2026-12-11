@@ -14,6 +14,8 @@ function App (){
     const [messages, setMessages] = useState([])
     const [selectedFile, setSelectedFile] = useState(null)
     const [chatId, setChatId] = useState(null);
+    const [showCalendarPopup, setShowCalendarPopup] = useState(false)
+
 
     const fileInputRef = useRef(null)
     const textareaRef = useRef(null)
@@ -237,7 +239,41 @@ function App (){
         </div>
         </div>
         </main> 
-        </div>
+    {showCalendarPopup && ( 
+        <div className="fixed inset-0 flex items-center justify-center bg-black/50 z-50">
+  <div className="bg-white dark:bg-gray-900 rounded-xl p-6 w-full max-w-md shadow-xl">
+
+    <div className="text-center">
+      <div className="text-4xl mb-3">✅</div>
+
+      <h2 className="text-xl font-semibold text-indigo-600">
+        Google Calendar Connected!
+      </h2>
+
+      <p className="text-gray-500 mt-8">
+        You Are Ready For:
+      </p>
+    </div>
+
+    <div className="mt-5 mb-8 pt-4 space-y-3 text-gray-700 dark:text-gray-200">
+      <p>📅 Create a new event</p>
+      <p>📋 Show my upcoming events</p>
+      <p>🕒 Check my availability</p>
+      <p>✏️ Update an event</p>
+      <p>🗑️ Delete an event</p>
+    </div>
+<div className="mt-10 pt-5">
+    <button
+      onClick={() => setShowCalendarPopup(true)}
+      className="w-full mt-8 bg-indigo-600 text-white py-2 rounded-lg hover:bg-blue-700"
+    >
+      Got it
+    </button>
+  </div>
+  </div>
+</div>
+    )}
+</div>
 </>
     )
 }

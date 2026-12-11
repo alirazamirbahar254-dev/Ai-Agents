@@ -2,7 +2,7 @@ import "./Sidebar.css";
 import apirequest from '../../services/api.js'
 import { getValidToken, redirectToLogin } from "../../services/auth.js";
 import { B_url } from "../../config.js";
-import {Bot, Search, PanelLeft, MessageSquarePlus, CalendarClock, History, LogOut} from 'lucide-react';
+import {Bot, Search, PanelLeft, MessageSquarePlus, CalendarClock,CalendarDays, History, LogOut} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react'
 
 function Sidebar({isOpen, onToggle, chatId, isChatPending, setMessages, setChatId}){
@@ -161,13 +161,13 @@ useEffect(() => {
         }
       }}
     >
-      <CalendarClock size={18} />
+      <CalendarDays size={18} />
      
       <span>
         {connectingCalendar
           ? "Connecting..."
           : calendarConnected
-            ? "Reconnect-Calendar"
+            ? "Calendar"
             : "Calendar"}
       </span>
     </button>
