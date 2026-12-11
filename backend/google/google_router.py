@@ -238,7 +238,10 @@ def callback(
         ).rstrip("/")
     else:
         frontend_url = os.getenv("FRONTEND_URL", "http://localhost:5173").rstrip("/")
-    redirect_response = RedirectResponse(frontend_url + "/", status_code=302)
+    if GOOGLE_ENVIRONMENT == "production":
+        redirect_response = RedirectResponse(frontend_url + "/?calendar_connected=true", status_code=302)
+    else:
+        redirect_response = RedirectResponse(frontend_url + "/", status_code=302)
     redirect_response.delete_cookie(state_cookie, secure=cookie_secure, samesite=cookie_samesite, path="/")
     redirect_response.delete_cookie(user_cookie, secure=cookie_secure, samesite=cookie_samesite, path="/")
     redirect_response.delete_cookie(verifier_cookie, secure=cookie_secure, samesite=cookie_samesite, path="/")

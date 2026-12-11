@@ -14,8 +14,17 @@ function App (){
     const [messages, setMessages] = useState([])
     const [selectedFile, setSelectedFile] = useState(null)
     const [chatId, setChatId] = useState(null);
-    const [showCalendarPopup, setShowCalendarPopup] = useState(false)
 
+    // opens a popup to conferm connection with calender 
+    const [showCalendarPopup, setShowCalendarPopup] = useState(false)
+    useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+
+    if (params.get("calendar_connected") === "true") {
+        setShowCalendarPopup(true)
+        window.history.replaceState({}, document.title, window.location.pathname)
+    }
+}, [])
 
     const fileInputRef = useRef(null)
     const textareaRef = useRef(null)
@@ -264,7 +273,7 @@ function App (){
     </div>
 <div className="mt-10 pt-5">
     <button
-      onClick={() => setShowCalendarPopup(true)}
+      onClick={() => setShowCalendarPopup(false)}
       className="w-full mt-8 bg-indigo-600 text-white py-2 rounded-lg hover:bg-blue-700"
     >
       Got it
