@@ -173,16 +173,17 @@ useEffect(() => {
     </button>
     )}
   
-    <button id="History" onClick={() => {
-      setShowTitles(!showTitles);
-    }}>
-      <History size={18} />
-      <span>History</span>
-    </button>
+    
     <button id="logout" onClick={redirectToLogin}>
       <LogOut size={18} />
       <span>Logout</span>
     </button>
+
+    <button id="History">
+      <History size={18} />
+      <span>History</span>
+    </button>
+    
     {showTitles && (
     <div className= "chat_titles relative top-5 max-h-[calc(100vh-200px)] overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100 -mr-2">
      {

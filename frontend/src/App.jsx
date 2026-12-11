@@ -1,6 +1,7 @@
 
 import './App.css';
 import {B_url} from './config.js' 
+
 import { getValidToken, redirectToLogin } from './services/auth.js'
 import {useEffect, useRef, useState} from 'react'
 import Sidebar from "./components/sidebar/Sidebar.jsx";
@@ -8,7 +9,7 @@ import MessageList from "./components/MessageList.jsx";
 import { ArrowUp, Plus, Mic, X } from 'lucide-react';
 
 function App (){
-
+    
     const [sidebarOpen, setSidebarOpen] = useState(false)
     const [message, setMessage] = useState("")
     const [messages, setMessages] = useState([])
@@ -260,7 +261,7 @@ function App (){
       </h2>
 
       <p className="text-gray-500 mt-8">
-        You Are Ready For:
+        Now You Can:
       </p>
     </div>
 

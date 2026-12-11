@@ -97,6 +97,10 @@ margin-right: 14px;
     cursor:pointer;
 }
 
+#History{
+  cursor: default;
+}
+
 #search svg,
 #toggle_sibar svg{
   display: block;
@@ -137,9 +141,6 @@ margin-right: 14px;
   background: var(--accent-soft);
 }
 
-#History:hover{
-  background: var(--accent-soft);
-}
 
 #logout:hover{
   background: var(--accent-soft);
