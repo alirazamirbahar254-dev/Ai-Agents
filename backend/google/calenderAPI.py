@@ -141,7 +141,7 @@ def google_create_event(user_id, event_data):
                 "timeZone": "Asia/Karachi",
             },
         }
-
+       
         try:
             created_event = service.events().insert(
                 calendarId="primary",
@@ -155,14 +155,19 @@ def google_create_event(user_id, event_data):
                     calendarId="primary",
                     body=event,
                 ).execute()
+               
+        
             else:
                 raise
-
+        print("START:", start_time.isoformat())
+        print("END:", end_time.isoformat())
+        print("GOOGLE:", created_event["start"])
         return {
             "success": True,
             "event_id": created_event["id"],
             "event_link": created_event.get("htmlLink"),
         }
+      
 
     except GoogleRefreshError as exc:
         logger.exception("Google refresh failed for user_id=%s", user_id)
