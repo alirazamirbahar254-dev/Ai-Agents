@@ -179,3 +179,4 @@ def callback(
     redirect_response.delete_cookie("oauth_user", secure=cookie_secure, samesite="lax", path="/")
     redirect_response.delete_cookie("oauth_code_verifier", secure=cookie_secure, samesite="lax", path="/")
     return redirect_response
+

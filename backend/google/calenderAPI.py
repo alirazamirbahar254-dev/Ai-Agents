@@ -235,3 +235,36 @@ def google_read_events(user_id, event_data):
             "success": False,
             "message": str(error)
         }       
+
+
+
+#update events
+def google_update_event(user_id, event_id, event_data):
+    try:
+        service, credentials = get_google_calendar_service(user_id)
+
+        updated_event = service.events().patch(
+            calendarId="primary",
+            eventId=event_id,
+            body=event_data
+        ).execute()
+
+        return {
+            "success": True,
+            "message": "Event updated successfully.",
+            "event": {
+                "id": updated_event["id"],
+                "summary": updated_event.get("summary"),
+                "start": updated_event.get("start"),
+                "end": updated_event.get("end"),
+                "link": updated_event.get("htmlLink")
+            }
+        }
+
+    except Exception as error:
+        logger.exception("Google Calendar update event failed")
+
+        return {
+            "success": False,
+            "message": str(error)
+        }
