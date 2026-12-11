@@ -268,3 +268,24 @@ def google_update_event(user_id, event_id, event_data):
             "success": False,
             "message": str(error)
         }
+
+def google_delete_event(user_id, event_id):
+    try:
+        service, credentials = get_google_calendar_service(user_id)
+        service.events().delete(
+            calendarId="primary",
+            eventId=event_id
+        ).execute()
+
+        return {
+            "success": True,
+            "message": "Event deleted successfully."
+        }
+
+    except Exception as error:
+        logger.exception("Google Calendar delete event failed")
+
+        return {
+            "success": False,
+            "message": str(error)
+        }

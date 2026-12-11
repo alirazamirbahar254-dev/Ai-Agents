@@ -3,7 +3,7 @@ from tools.web.web_search import web_search_tool, web_search;
 from tools.calendar.calender import calender_tool,create_event;
 from tools.calendar.read import read_tool,read_events;
 from tools.calendar.update import update_tool,update_events;
-
+from tools.calendar.delete import delete_events, delete_tool
 
 
 TOOLS = {
@@ -32,7 +32,11 @@ TOOLS = {
         "function": update_events,
         "definition": update_tool
     },
-    
+
+    "delete_events": {
+        "function": delete_events,
+        "definition": delete_tool
+    },
 }
 
 TOOL_DEFINITIONS = [tool["definition"] for tool in TOOLS.values()]
