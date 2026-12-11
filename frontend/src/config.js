@@ -7,5 +7,5 @@ export const F_url = isLocal
   : "https://your-frontend-domain.vercel.app";
 
 export const B_url = isLocal
-  ? "http://127.0.0.1:8000"
+  ? "http://localhost:8000"
   : "https://ai-agents-inky-mu.vercel.app";
