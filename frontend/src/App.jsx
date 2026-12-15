@@ -1,4 +1,3 @@
-
 import './App.css';
 import {B_url} from './config.js' 
 
@@ -6,7 +5,7 @@ import { getValidToken, redirectToLogin } from './services/auth.js'
 import {useEffect, useRef, useState} from 'react'
 import Sidebar from "./components/sidebar/Sidebar.jsx";
 import MessageList from "./components/MessageList.jsx";
-import { ArrowUp, Plus, Mic, X } from 'lucide-react';
+import { ArrowUp,Square,Repeat2, Plus, Mic, X } from 'lucide-react';
 
 function App (){
     
@@ -15,7 +14,12 @@ function App (){
     const [messages, setMessages] = useState([])
     const [selectedFile, setSelectedFile] = useState(null)
     const [chatId, setChatId] = useState(null);
-
+    const abortControllerRef = useRef(null)
+    const stopGeneration = () => {
+    abortControllerRef.current?.abort()
+}
+    const isPending =  messages.some( message => message.role === "assistant" && message.pending === true)
+    
     // opens a popup to conferm connection with calender 
     const [showCalendarPopup, setShowCalendarPopup] = useState(false)
     useEffect(() => {
@@ -88,6 +92,8 @@ function App (){
             return
         }
 
+        if(isPending) return
+  
         if (!message.trim()) return
 
         const outgoingMessage = message
@@ -97,13 +103,15 @@ function App (){
             { role: "user", content: outgoingMessage },
             { role: "assistant", content: "", pending: true, requestId }
         ])
-
+        
         setMessage("")
         if (textareaRef.current) {
             textareaRef.current.style.height = '40px'
             textareaRef.current.style.overflowY = 'hidden'
         }
 
+        // creating a controller
+        abortControllerRef.current = new AbortController()
         try {
             const result = await fetch(`${B_url}/chat`, {
                 method: "POST",
@@ -111,6 +119,7 @@ function App (){
                     "content-type": "application/json",
                     Authorization: `Bearer ${token}`
                 },
+                signal: abortControllerRef.current.signal,
                 body: JSON.stringify({ message: outgoingMessage, chat_id: chatId })
             })
 
@@ -125,13 +134,22 @@ function App (){
 
             const data = await result.json()
             setChatId(data.chat_id);
-
+          
             setMessages((currentMessages) => currentMessages.map((item) =>
                 item.requestId === requestId
                     ? { ...item, content: data.response, pending: false }
                     : item
             ))
+
         } catch (error) {
+            if (error.name === "AbortError") { 
+                  setMessages((currentMessages) => currentMessages.map((item) =>
+                item.requestId === requestId
+                    ? { ...item, content: "You Stopped" , pending: false }
+                    : item
+            ))
+          }else{
+            
             setMessages((currentMessages) => currentMessages.map((item) =>
                 item.requestId === requestId
                     ? { ...item, content: "The agent couldn't reply. Please try again.", pending: false }
@@ -139,6 +157,8 @@ function App (){
             ))
             throw error
         }
+
+            }
     }
 
     return (
@@ -151,7 +171,6 @@ function App (){
 
             <Sidebar 
 
-                
                 isOpen={sidebarOpen}
                 onToggle={() => setSidebarOpen((open) => !open)}
                 chatId={chatId}
@@ -243,12 +262,13 @@ function App (){
                 }}
             />
             
-            <button id="mic"><Mic size={23}/></button>
-            <button id="arrow-icon" onClick={sendMessage}><ArrowUp size={23} /></button>
+            <button id="mic"><Mic size={23}fill="white"/></button>
+            <button id="arrow-icon" onClick={isPending ? stopGeneration : sendMessage}> {isPending ? <Square size={18} fill="white" /> : <ArrowUp size={23} />}</button>
             
         </div>
         </div>
         </main> 
+
     {showCalendarPopup && ( 
         <div className="fixed inset-0 flex items-center justify-center bg-black/50 z-50">
   <div className="bg-white dark:bg-gray-900 rounded-xl p-6 w-full max-w-md shadow-xl">
@@ -277,6 +297,7 @@ function App (){
       onClick={() => setShowCalendarPopup(false)}
       className="w-full mt-8 bg-indigo-600 text-white py-2 rounded-lg hover:bg-blue-700"
     >
+
       Got it
     </button>
   </div>
