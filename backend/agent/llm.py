@@ -2,28 +2,32 @@
 from  config  import MODEL_NAME
 from agent.prompts import history_title
 import os
-from openai import OpenAI
+from openai import AsyncOpenAI
 from dotenv import load_dotenv
 load_dotenv()
 
 api_key = os.getenv("API_KEY")
 base_url = os.getenv("BASE_URL")
-openai = OpenAI(api_key=api_key, base_url=base_url)
+openai = AsyncOpenAI(api_key=api_key, base_url=base_url)
 
 # agent loop that handles user input, memory, and tool calls.
-def ask_agent(messages, tools=None):
-    return openai.chat.completions.create(
+async def ask_agent(messages, tools=None, cancel_event=None):
+    if cancel_event and cancel_event.is_set():
+        return None
+    
+    return await openai.chat.completions.create(
         model= MODEL_NAME,
         messages=messages,
-        tools=tools or []
+        tools=tools or [],
+       
     )   
 
 # Generates a title for the chat based on its history.
-def generate_chat_title(message):
+async def generate_chat_title(message):
     conversation_history = [
     {"role": "user", "content": message}
 ]
     
     title_prompt = history_title(conversation_history)
-    response = ask_agent(title_prompt)
+    response = await ask_agent(title_prompt)
     return response.choices[0].message.content

@@ -14,19 +14,49 @@ from controllers.chat import register_user
 from auth import create_access_token
 from auth import get_current_user
 from fastapi import Depends
-  
+import asyncio,threading
+from fastapi import Request
+
 @router.post("/chat")
-def chat(data: ChatModel, current_user: dict = Depends(get_current_user)
+async def chat(request : Request, data: ChatModel, current_user: dict = Depends(get_current_user)
 ):
     if data.chat_id is None:
-        chat_id = create_new_chat(data.message, current_user["user_id"])
+        chat_id = await create_new_chat(data.message, current_user["user_id"])
     else:
         chat_id = data.chat_id
     save_message(chat_id, "user", data.message)
     chat_history = get_chat_history(chat_id)
     # Run the agent loop with the user's message and get the response
+    
+    # Ye disconnect detect karke cancellation signal bhejega.
+    cancel_event = threading.Event()
 
-    response = run_agent(chat_history, current_user["user_id"])
+    task = asyncio.create_task(
+        
+            run_agent(
+            chat_history,
+            current_user["user_id"],
+            cancel_event
+        )
+    )
+
+    while not task.done():
+        if await request.is_disconnected():
+            cancel_event.set()
+            task.cancel()
+            break
+
+        await asyncio.sleep(0.1)
+
+    
+    try:
+        response = await task
+    except asyncio.CancelledError:
+        return {"message": "Generation stopped"}
+
+    if cancel_event.is_set():
+        return {"message": "Generation stopped"}
+
     save_message(chat_id, "assistant", response)
 
     return {

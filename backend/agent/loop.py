@@ -6,18 +6,21 @@ from tools import TOOLS
 from tools import TOOL_DEFINITIONS 
 import json
 
-def run_agent(chat_history, user_id):
-        
+async def run_agent(chat_history, user_id,cancel_event):
+       
         long_term_memory = get_memory(user_id)
 
 # the function inported from agent.prompt file
         messages = system_prompte(long_term_memory) + chat_history
-         
-        response = ask_agent(messages, tools = TOOL_DEFINITIONS)
+        
+        response = await ask_agent(messages, tools = TOOL_DEFINITIONS, cancel_event=cancel_event)
         while response.choices[0].message.tool_calls:
-
+            if cancel_event.is_set():
+                return None
+            
             # model out put
             # memory.append(response.choices[0].message.model_dump())
+
             messages.append(response.choices[0].message.model_dump())
             chat_history.append(response.choices[0].message.model_dump())
 
@@ -47,7 +50,7 @@ def run_agent(chat_history, user_id):
                     "content": str(result)
                 })
               
-            response = ask_agent(messages, tools = TOOL_DEFINITIONS)
+            response = await ask_agent(messages, tools = TOOL_DEFINITIONS)
 
         chat_history.append({
                     "role": "assistant",
