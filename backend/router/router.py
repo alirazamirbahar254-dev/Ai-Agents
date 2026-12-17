@@ -14,29 +14,81 @@ from controllers.chat import register_user
 from auth import create_access_token
 from auth import get_current_user
 from fastapi import Depends
-import asyncio,threading
+import asyncio,threading,base64
 from fastapi import Request
+from fastapi import Form, File, UploadFile
+from controllers.chat import delete_chat as delete_chat_controller
+import base64
+from io import BytesIO
+from PIL import Image, ImageOps
+
 
 @router.post("/chat")
-async def chat(request : Request, data: ChatModel, current_user: dict = Depends(get_current_user)
+async def chat(request : Request, message: str = Form(...),chat_id: int | None = Form(None),
+                file: UploadFile | None = File(None), current_user: dict = Depends(get_current_user)
+              
 ):
-    if data.chat_id is None:
-        chat_id = await create_new_chat(data.message, current_user["user_id"])
-    else:
-        chat_id = data.chat_id
-    save_message(chat_id, "user", data.message)
+    if chat_id is None:
+        chat_id = await create_new_chat(message, current_user["user_id"])
+   
+    save_message(chat_id, "user", message)
+    # Image receive, bytes read aur Base64 conversion complete hai.
+
+    image_data = None
+
+    if file:
+        image_bytes = await file.read()
+
+        img = Image.open(BytesIO(image_bytes))
+        img = ImageOps.exif_transpose(img)
+        img.thumbnail((1024, 1024), Image.Resampling.LANCZOS)
+
+        quality = 80
+
+        while True:
+            buffer = BytesIO()
+
+            img.convert("RGB").save(
+                buffer,
+                format="JPEG",
+                quality=quality,
+                optimize=True
+            )
+
+            if len(buffer.getvalue()) <= 150_000:
+                break
+
+            if quality > 30:
+                quality -= 10
+            else:
+                img.thumbnail(
+                    (max(1, img.width // 2), max(1, img.height // 2)),
+                    Image.Resampling.LANCZOS
+                )
+
+        image_base64 = base64.b64encode(
+            buffer.getvalue()
+        ).decode("utf-8")
+
+        image_data = f"data:image/jpeg;base64,{image_base64}"
+
+
     chat_history = get_chat_history(chat_id)
     # Run the agent loop with the user's message and get the response
     
     # Ye disconnect detect karke cancellation signal bhejega.
+    print("FILE RECEIVED:", file)
+    print("IMAGE DATA CREATED:", bool(image_data))
     cancel_event = threading.Event()
 
     task = asyncio.create_task(
         
-            run_agent(
+        run_agent(
             chat_history,
             current_user["user_id"],
-            cancel_event
+            cancel_event,
+            image_data=image_data
+            
         )
     )
 
@@ -58,6 +110,13 @@ async def chat(request : Request, data: ChatModel, current_user: dict = Depends(
         return {"message": "Generation stopped"}
 
     save_message(chat_id, "assistant", response)
+    chat_history = get_chat_history(chat_id)
+
+    schedule_memory_save(
+        chat_history,
+        user_id=current_user["user_id"],
+        chat_id=chat_id
+    )
 
     return {
         "response": response,
@@ -129,4 +188,20 @@ def login(data: LoginModel):
     return {
         **user,
         "token": token
-    }
+    },
+
+@router.delete("/delete_chat")
+def delete_chat ( 
+        chat_id: int,
+        current_user: dict = Depends(get_current_user)
+    ):
+        user_id = current_user["user_id"]
+        result = delete_chat_controller(chat_id, user_id)
+
+        if not result:
+            raise HTTPException(status_code=404, detail="Chat not found")
+
+        return {"message": "Chat deleted successfully"}
+
+
+    

@@ -5,13 +5,33 @@ from controllers.memory import get_memory
 from tools import TOOLS
 from tools import TOOL_DEFINITIONS 
 import json
+from agent.llm import ask_agent, analyze_image
 
-async def run_agent(chat_history, user_id,cancel_event):
+async def run_agent(chat_history, user_id,cancel_event,image_data=None):
        
         long_term_memory = get_memory(user_id)
 
 # the function inported from agent.prompt file
         messages = system_prompte(long_term_memory) + chat_history
+
+# to analyze the image with help of paligemma mode 
+        image_description = None
+        print("IMAGE DATA RECEIVED:", bool(image_data))
+        if image_data:
+            image_description = await analyze_image(
+                image_data,
+                question=chat_history[-1]["content"]
+            )
+            messages.append({
+                "role": "system",
+                "content": f"Uploaded image analysis: {image_description}"
+            })
+            if image_data and (
+                    not image_description
+                    or "temporarily unavailable" in image_description
+                ):
+                return "I couldn't analyze the uploaded image. Please try again."
+
         
         response = await ask_agent(messages, tools = TOOL_DEFINITIONS, cancel_event=cancel_event)
         while response.choices[0].message.tool_calls:

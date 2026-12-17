@@ -85,7 +85,7 @@ function htmlToMarkdown(element){
 function MessageList(props){
     const messages = props.messages;
     const setMessages = props.setMessages;
-
+    const onSendEdit = props.onSendEdit;
     const bottomRef = useRef(null)
     const editorRef = useRef(null)
 
@@ -93,6 +93,21 @@ function MessageList(props){
     const [copyFeedback, setCopyFeedback] = useState(null)
     const [edit, setEdit] = useState(null)
     const [editDimensions, setEditDimensions] = useState(null)
+    const handleCancelEdit = () => {
+    setEdit(null);
+    setEditDimensions(null);
+    };
+    const handleSendEdit = () => {
+    const content = editorRef.current
+        ? htmlToMarkdown(editorRef.current)
+        : messages[edit].content;
+
+    if (!content.trim()) return;
+
+    onSendEdit(content, edit);
+    setEdit(null);
+    setEditDimensions(null);
+};
 
     useEffect(() => {
         bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" })
@@ -117,9 +132,9 @@ function MessageList(props){
             }`}
             >
 
-                <div className="flex flex-col group">
+                <div className={`flex flex-col group ${edit === index ? "w-full" : ""}`}>
                 <div style={edit === index && editDimensions ? {
-                    width: `${editDimensions.width}px`,
+                    width: "100%",
                     minHeight: `${editDimensions.height}px`
                 } : undefined} className={`chat-message box-border min-w-0 max-w-full break-words [overflow-wrap:anywhere] rounded-2xl border p-4 leading-relaxed shadow-sm ${
                         message.role === "user" ? "rounded-br-md" : "rounded-bl-md"
@@ -130,6 +145,8 @@ function MessageList(props){
                             : message.role === "user"
                                 ? "border-indigo-200 bg-indigo-100 text-indigo-950"
                                 : "border-slate-200 bg-white text-slate-800"
+                                
+                                
                 }`}>
                 {message.pending ? (
                     
@@ -140,13 +157,19 @@ function MessageList(props){
                     </span>
 
                 ):edit === index ?(
+                    <>
                     <div
                         ref={editorRef}
-                        className="chat-message-editor min-w-0 outline-none"
+                        className="chat-message-editor w-full min-w-0 outline-none"
                         style={editDimensions ? {
                             minHeight: `${Math.max(40, editDimensions.height - 34)}px`
                         } : undefined}
                         contentEditable
+                        onInput={(event) => {
+                            event.currentTarget.style.height = "auto";
+                            event.currentTarget.style.height =
+                                `${event.currentTarget.scrollHeight}px`;
+                        }}
                         suppressContentEditableWarning
                         role="textbox"
                         aria-label="Edit message"
@@ -154,9 +177,27 @@ function MessageList(props){
                     >
                         {renderMessageContent(message)}
                     </div>
-                ) : renderMessageContent(message)}
-                
+
+                             <div className="flex justify-end gap-2 mt-4">
+                            <button onClick={handleCancelEdit}className="rounded-lg border border-slate-300 px-3 py-1 text-sm text-slate-600 hover:bg-slate-100">Cancel</button>
+                            <button onClick={handleSendEdit}className="rounded-lg bg-indigo-600 px-3 py-1 text-sm text-white hover:bg-indigo-700">Send</button>
+                            </div>
+                            </>            
+                ) : (
+                    <>
+                        {message.file?.type.startsWith("image/") && (
+                            <img
+                                src={URL.createObjectURL(message.file)}
+                                alt={message.file.name}
+                                className="mb-2 max-h-64 max-w-full rounded-lg object-contain"
+                            />
+                        )}
+                        {renderMessageContent(message)}
+                    </>
+                )}
                 </div>
+             
+                {message.role === "user" && edit !== index && (
                 <div className="self-end gap-0 p-1 bg-transparent border-none flex invisible group-hover:visible items-center -translate-y-1">
                 
                 <button
@@ -210,12 +251,12 @@ function MessageList(props){
                         setEdit(index)
                     }}
                 >
-                    {edit === index
-                        ? <Eye size={15} className="cursor-pointer" />
-                        : <Pencil size={15} className="cursor-pointer" />}
+                   
+                <Pencil size={15} className="cursor-pointer" />
                 </button>
                  
                 </div>
+                )}
                 </div>
                 </div>
          ))}

@@ -2,6 +2,7 @@ import os
 
 # the name of model we are using for the LLM
 MODEL_NAME = "nvidia/nemotron-3-ultra-550b-a55b"
+VISION_BASE_URL = os.getenv("VISION_BASE_URL")
 
 B_url = "http://127.0.0.1:8000"
 

@@ -4,7 +4,10 @@ import bcrypt,hmac,re
 
 # craete a new function
 async def create_new_chat(message, user_id=1):
-    chat_title = await generate_chat_title(message)  # Generate a title for the new chat
+    try:
+        chat_title = await generate_chat_title(message)
+    except Exception:
+        chat_title = "New Chat"# Generate a title for the new chat
     with pool.connection() as conn:
         with conn.cursor() as cursor:
             cursor.execute(
@@ -38,8 +41,28 @@ def get_title(chat_id):
                       return None
                   else:  
                       return result[0]
+# delete title from table 
+def delete_chat(chat_id, user_id):
+    with pool.connection() as conn:
+        with conn.cursor() as cursor:
+            
+            cursor.execute(
+                "DELETE FROM messages WHERE chat_id = %s",
+                (chat_id,)
+            )
 
+            cursor.execute(
+                "SELECT id, user_id FROM chats WHERE id = %s",
+                (chat_id,)
+            )
 
+            cursor.execute(
+                "DELETE FROM chats WHERE id = %s AND user_id = %s",
+                (chat_id, user_id)
+            )
+
+            return cursor.rowcount > 0
+            
 # create a new function to get all title of the chat
 def get_all_titles(user_id=1):
       with pool.connection() as conn:
@@ -49,6 +72,7 @@ def get_all_titles(user_id=1):
                        (user_id,)
                   )
                   results = curser.fetchall()
+                  print("Chat titles:", results)
                   return [(result[0], result[1]) for result in results]
 
 # create a new function to get the chat history

@@ -32,6 +32,7 @@ body : JSON.stringify(userdata)
 });
 console.log(response.status);
 const data = await response.json()
+console.log("Login response:", data);
 
 //redirect to task manager after login
 if (!response.ok) {
@@ -39,7 +40,7 @@ if (!response.ok) {
   return;
 }
 
-if (!saveAuthSession(data)) {
+if (!saveAuthSession(data[0])) {
   alert("Login did not return a valid token. Please try again.");
   return;
 }

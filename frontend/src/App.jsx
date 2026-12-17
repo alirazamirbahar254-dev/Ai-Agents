@@ -5,7 +5,7 @@ import { getValidToken, redirectToLogin } from './services/auth.js'
 import {useEffect, useRef, useState} from 'react'
 import Sidebar from "./components/sidebar/Sidebar.jsx";
 import MessageList from "./components/MessageList.jsx";
-import { ArrowUp,Square,Repeat2, Plus, Mic, X } from 'lucide-react';
+import { ArrowUp,Square,Plus, Mic, X } from 'lucide-react';
 
 function App (){
     
@@ -85,43 +85,74 @@ function App (){
         return () => cancelAnimationFrame(animationFrame)
     }, [messages.length])
 
-    const sendMessage = async () => {
+    const sendMessage = async (editedMessage = null, editIndex = null) => {
+        setSelectedFile(null)
         const token = getValidToken()
         if (!token) {
             redirectToLogin()
             return
         }
 
-        if(isPending) return
+        if (isPending && editIndex === null) return;
   
-        if (!message.trim()) return
+    const outgoingMessage = editedMessage !== null ? editedMessage : message;
 
-        const outgoingMessage = message
+        if (!outgoingMessage.trim()) return;
+
         const requestId = ++requestIdRef.current
-        setMessages((currentMessages) => [
-            ...currentMessages,
-            { role: "user", content: outgoingMessage },
-            { role: "assistant", content: "", pending: true, requestId }
-        ])
+       setMessages((currentMessages) => {
         
+    if (editIndex !== null) {
+    const updatedMessages = currentMessages.filter(
+        (_, index) => index !== editIndex
+    );
+
+    return [
+        ...updatedMessages,
+        { ...currentMessages[editIndex], content: outgoingMessage },
+        { role: "assistant", content: "", pending: true, requestId }
+    ];
+}
+
+        return [
+            ...currentMessages,
+            { role: "user", content: outgoingMessage, file: selectedFile },
+            { role: "assistant", content: "", pending: true, requestId }
+        ];
+    });
+            
         setMessage("")
         if (textareaRef.current) {
             textareaRef.current.style.height = '40px'
             textareaRef.current.style.overflowY = 'hidden'
         }
-
+       
         // creating a controller
         abortControllerRef.current = new AbortController()
+        console.log("Selected File:", selectedFile);
+        const formData = new FormData();
+
+        formData.append("message", outgoingMessage);
+
+        if (chatId) {
+            formData.append("chat_id", chatId);
+        }
+
+        if (selectedFile) {
+            formData.append("file", selectedFile);
+        }
+
         try {
+            console.log("FETCH START");
             const result = await fetch(`${B_url}/chat`, {
                 method: "POST",
                 headers: {
-                    "content-type": "application/json",
+                    
                     Authorization: `Bearer ${token}`
                 },
                 signal: abortControllerRef.current.signal,
-                body: JSON.stringify({ message: outgoingMessage, chat_id: chatId })
-            })
+                body: formData
+            });
 
             if (result.status === 401) {
                 redirectToLogin()
@@ -203,7 +234,7 @@ function App (){
             </div>
         ) : (
             <div className="box-border flex min-w-0 flex-col welcome-content-width">
-                <MessageList messages={messages} setMessages={setMessages}/>
+                <MessageList messages={messages} setMessages={setMessages} onSendEdit={sendMessage}/>
             </div>
         )}
 

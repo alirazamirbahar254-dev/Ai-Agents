@@ -14,6 +14,8 @@ def get_memory(user_id):
  
        # update tables
 def update_memories (new_value, memory_id, user_id):
+     if new_value is None:
+          return
      with pool.connection() as conn:
         with conn.cursor() as cursor:
              cursor.execute(
