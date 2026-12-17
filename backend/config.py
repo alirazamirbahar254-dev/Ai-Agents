@@ -16,7 +16,8 @@ GOOGLE_REDIRECT_URI_LOCAL = os.getenv(
 )
 GOOGLE_REDIRECT_URI_PRODUCTION = os.getenv(
     "GOOGLE_REDIRECT_URI_PRODUCTION",
-    "https://ai-agents-inky-mu.vercel.app/google/callback",
+    "https://ai-agent-wine-nine.vercel.app/google/callback"
+    # "https://ai-agents-inky-mu.vercel.app/google/callback",
 )
 
 
