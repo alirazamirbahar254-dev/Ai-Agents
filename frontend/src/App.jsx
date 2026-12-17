@@ -86,7 +86,6 @@ function App (){
     }, [messages.length])
 
     const sendMessage = async (editedMessage = null, editIndex = null) => {
-        setSelectedFile(null)
         const token = getValidToken()
         if (!token) {
             redirectToLogin()
@@ -97,11 +96,11 @@ function App (){
   
     const outgoingMessage = editedMessage !== null ? editedMessage : message;
 
-        if (!outgoingMessage.trim()) return;
+        if (!(typeof outgoingMessage === "string" ? outgoingMessage.trim() : "").length && !selectedFile) return;
 
         const requestId = ++requestIdRef.current
        setMessages((currentMessages) => {
-        
+
     if (editIndex !== null) {
     const updatedMessages = currentMessages.filter(
         (_, index) => index !== editIndex
@@ -131,7 +130,7 @@ function App (){
         abortControllerRef.current = new AbortController()
         console.log("Selected File:", selectedFile);
         const formData = new FormData();
-
+        
         formData.append("message", outgoingMessage);
 
         if (chatId) {
@@ -141,6 +140,8 @@ function App (){
         if (selectedFile) {
             formData.append("file", selectedFile);
         }
+                setSelectedFile(null)
+
 
         try {
             console.log("FETCH START");
@@ -294,7 +295,7 @@ function App (){
             />
             
             <button id="mic"><Mic size={23}fill="white"/></button>
-            <button id="arrow-icon" onClick={isPending ? stopGeneration : sendMessage}> {isPending ? <Square size={18} fill="white" /> : <ArrowUp size={23} />}</button>
+            <button id="arrow-icon" onClick={isPending ? stopGeneration : () =>  sendMessage()}> {isPending ? <Square size={18} fill="white" /> : <ArrowUp size={23} />}</button>
             
         </div>
         </div>

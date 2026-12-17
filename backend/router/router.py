@@ -24,7 +24,7 @@ from PIL import Image, ImageOps
 
 
 @router.post("/chat")
-async def chat(request : Request, message: str = Form(...),chat_id: int | None = Form(None),
+async def chat(request : Request, message: str = Form(""),chat_id: int | None = Form(None),
                 file: UploadFile | None = File(None), current_user: dict = Depends(get_current_user)
               
 ):
