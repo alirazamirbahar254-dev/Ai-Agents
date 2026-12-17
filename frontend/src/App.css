@@ -323,12 +323,13 @@ color: var(--text-primary);
 transition: all 0.2s ease;
 }
 
-#mic:hover{
-  background: blue;
+#mic:hover,
+#plus-icon:hover {
+  background: #4f46e5;
   color: #fff;
 }
 
-#plus-icon:hover{
-  background: blue;
-  color: #fff;
+#arrow-icon{
+  background: #4f46e5;
+
 }
