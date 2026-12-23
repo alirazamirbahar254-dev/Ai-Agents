@@ -205,6 +205,20 @@ def save_mcp_server(user_id, server_configs):
     if isinstance(server_configs, dict):
         server_configs = [server_configs]
 
+    valid_configs = []
+    for server in server_configs or []:
+        if not isinstance(server, dict) or not server.get("name"):
+            continue
+        transport = (server.get("transport") or "").lower().replace("_", "-")
+        if transport == "stdio" and not server.get("command"):
+            continue
+        if transport in ("sse", "streamable-http", "http") and not server.get("server_url"):
+            continue
+        valid_configs.append(server)
+
+    if not valid_configs:
+        return
+
     with pool.connection() as conn:
         with conn.cursor() as cursor:
             cursor.execute(
@@ -213,14 +227,15 @@ def save_mcp_server(user_id, server_configs):
             )
 
             result = cursor.fetchone()
-            existing_servers = result[0] if result and result[0] else []
+            existing_servers = result[0] if result and isinstance(result[0], list) else []
 
             servers = {
                 server["name"]: server
                 for server in existing_servers
+                if isinstance(server, dict) and server.get("name")
             }
 
-            for server in server_configs:
+            for server in valid_configs:
                 servers[server["name"]] = server
 
             cursor.execute(
@@ -231,6 +246,8 @@ def save_mcp_server(user_id, server_configs):
                 """,
                 (json.dumps(list(servers.values())), user_id)
             )
+
+
 def get_mcp_servers(user_id):
     with pool.connection() as conn:
         with conn.cursor() as cursor:
@@ -239,4 +256,4 @@ def get_mcp_servers(user_id):
                 (user_id,)
             )
             result = cursor.fetchone()
-            return result[0] if result else []
+            return result[0] if result and isinstance(result[0], list) else []

@@ -4,7 +4,7 @@ const isLocal = window.location.hostname === "localhost" ||
 
 export const F_url = isLocal
   ? "http://localhost:5174"
-  : "https://your-frontend-domain.vercel.app";
+  : "https://ai-agent-wine-nine.vercel.app";
 
 export const B_url = isLocal
   ? "http://localhost:8000"
