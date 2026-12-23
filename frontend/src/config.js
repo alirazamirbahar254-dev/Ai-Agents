@@ -9,3 +9,4 @@ export const F_url = isLocal
 export const B_url = isLocal
   ? "http://localhost:8000"
   : "https://ai-agents-inky-mu.vercel.app";
+

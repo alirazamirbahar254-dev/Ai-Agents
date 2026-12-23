@@ -5,7 +5,6 @@ from tools.calendar.read import read_tool,read_events;
 from tools.calendar.update import update_tool,update_events;
 from tools.calendar.delete import delete_events, delete_tool
 
-
 TOOLS = {
 
     "calculator":{
@@ -37,6 +36,12 @@ TOOLS = {
         "function": delete_events,
         "definition": delete_tool
     },
+       
 }
 
 TOOL_DEFINITIONS = [tool["definition"] for tool in TOOLS.values()]
+
+
+
+
+

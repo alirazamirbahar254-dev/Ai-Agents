@@ -116,6 +116,7 @@ async def _save_memory(*chat_history, user_id, cache_key, fingerprint):
     for memory_item in duplicate_response.get("new_memories", []):
         memory_key = memory_item.get("memory_key")
         value = memory_item.get("value")
+        value = json.dumps(value)
         category = memory_item.get("category")
 
         if memory_key and value and category:

@@ -2,10 +2,10 @@ import "./Sidebar.css";
 import apirequest from '../../services/api.js'
 import { getValidToken, redirectToLogin } from "../../services/auth.js";
 import { B_url } from "../../config.js";
-import {Bot, Search, PanelLeft, MessageSquarePlus, CalendarClock,CalendarDays, History, LogOut, Trash2} from 'lucide-react';
+import {Bot, Search, PanelLeft, MessageSquarePlus, CalendarClock, Network, CalendarDays, History, LogOut, Trash2} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react'
 
-function Sidebar({isOpen, onToggle, chatId, isChatPending, setMessages, setChatId}){
+function Sidebar({isOpen, onToggle, chatId, isChatPending, setMessages, setChatId, setShowMCP}){
 
   const [Titles, setTitles] = useState([]);
   const [showTitles, setShowTitles] = useState(true);
@@ -194,7 +194,12 @@ useEffect(() => {
       </span>
     </button>
     )}
-     
+
+    <button id="mcp" onClick={() => setShowMCP(true)}>
+    <Network size={18} />
+    <span>Connect MCP</span>
+    </button>
+
     <button id="logout" onClick={redirectToLogin}>
       <LogOut size={18} />
       <span>Logout</span>

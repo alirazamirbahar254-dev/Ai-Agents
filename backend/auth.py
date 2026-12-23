@@ -46,4 +46,7 @@ def get_current_user(
             detail="Invalid or expired token"
         )
 
-    return payload
+    return {
+            **payload,
+            "token": token
+            }

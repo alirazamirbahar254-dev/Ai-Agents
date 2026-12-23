@@ -72,23 +72,19 @@ async def chat(request : Request, message: str = Form(""),chat_id: int | None = 
 
         image_data = f"data:image/jpeg;base64,{image_base64}"
 
-
     chat_history = get_chat_history(chat_id)
-    # Run the agent loop with the user's message and get the response
-    
-    # Ye disconnect detect karke cancellation signal bhejega.
-    print("FILE RECEIVED:", file)
-    print("IMAGE DATA CREATED:", bool(image_data))
     cancel_event = threading.Event()
 
+    
     task = asyncio.create_task(
         
         run_agent(
             chat_history,
             current_user["user_id"],
             cancel_event,
-            image_data=image_data
-            
+            image_data=image_data,
+            token=current_user["token"],
+           
         )
     )
 
@@ -182,7 +178,8 @@ def login(data: LoginModel):
         raise HTTPException(status_code=401, detail="Incorrect email or password")
 
     token = create_access_token({
-    "user_id": user["id"]
+    "user_id": user["id"],
+    "source": "ai_agent"
     })
 
     return {

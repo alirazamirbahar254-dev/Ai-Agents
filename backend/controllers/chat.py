@@ -1,7 +1,7 @@
 from database.db import pool
 from agent.llm import generate_chat_title
 import bcrypt,hmac,re
-
+import json
 # craete a new function
 async def create_new_chat(message, user_id=1):
     try:
@@ -72,7 +72,6 @@ def get_all_titles(user_id=1):
                        (user_id,)
                   )
                   results = curser.fetchall()
-                  print("Chat titles:", results)
                   return [(result[0], result[1]) for result in results]
 
 # create a new function to get the chat history
@@ -201,3 +200,43 @@ def login_user(email, password):
                 }
 
             return False
+
+def save_mcp_server(user_id, server_configs):
+    if isinstance(server_configs, dict):
+        server_configs = [server_configs]
+
+    with pool.connection() as conn:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT mcp_servers FROM users WHERE id = %s FOR UPDATE",
+                (user_id,)
+            )
+
+            result = cursor.fetchone()
+            existing_servers = result[0] if result and result[0] else []
+
+            servers = {
+                server["name"]: server
+                for server in existing_servers
+            }
+
+            for server in server_configs:
+                servers[server["name"]] = server
+
+            cursor.execute(
+                """
+                UPDATE users
+                SET mcp_servers = %s::jsonb
+                WHERE id = %s
+                """,
+                (json.dumps(list(servers.values())), user_id)
+            )
+def get_mcp_servers(user_id):
+    with pool.connection() as conn:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT mcp_servers FROM users WHERE id = %s",
+                (user_id,)
+            )
+            result = cursor.fetchone()
+            return result[0] if result else []

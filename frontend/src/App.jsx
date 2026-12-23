@@ -5,15 +5,18 @@ import { getValidToken, redirectToLogin } from './services/auth.js'
 import {useEffect, useRef, useState} from 'react'
 import Sidebar from "./components/sidebar/Sidebar.jsx";
 import MessageList from "./components/MessageList.jsx";
+import ConnectMCP from "./components/ConnectMCP.jsx";
+
 import { ArrowUp,Square,Plus, Mic, X } from 'lucide-react';
 
 function App (){
-    
+   
     const [sidebarOpen, setSidebarOpen] = useState(false)
     const [message, setMessage] = useState("")
     const [messages, setMessages] = useState([])
     const [selectedFile, setSelectedFile] = useState(null)
     const [chatId, setChatId] = useState(null);
+    const [showMCP, setShowMCP] = useState(false)
     const abortControllerRef = useRef(null)
     const stopGeneration = () => {
     abortControllerRef.current?.abort()
@@ -209,8 +212,10 @@ function App (){
                 isChatPending={messages.some((item) => item.pending)}
                 setMessages={setMessages}
                 setChatId={setChatId}
-
+                setShowMCP={setShowMCP}
+                
             />
+
         <main className="min-w-0 flex h-[calc(100vh-40px)] min-h-0 flex-1 flex-col w-full items-center">
         <div className="flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto">
         {messages.length === 0 ? (
@@ -301,6 +306,8 @@ function App (){
         </div>
         </main> 
 
+        {showMCP && (<ConnectMCP onClose={() => setShowMCP(false)} />)}
+                                                        
     {showCalendarPopup && ( 
         <div className="fixed inset-0 flex items-center justify-center bg-black/50 z-50">
   <div className="bg-white dark:bg-gray-900 rounded-xl p-6 w-full max-w-md shadow-xl">

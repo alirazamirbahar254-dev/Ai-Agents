@@ -13,20 +13,44 @@ api_key = os.getenv("API_KEY")
 base_url = os.getenv("BASE_URL")
 openai = AsyncOpenAI(api_key=api_key, base_url=base_url)
 
-# agent loop that handles user input, memory, and tool calls.
+# # agent loop that handles user input, memory, and tool calls.
+# async def ask_agent(messages, tools=None, cancel_event=None):
+#         if cancel_event and cancel_event.is_set():
+#             return None
+#         try:
+#             return await openai.chat.completions.create(
+#                 model=MODEL_NAME,
+#                 messages=messages,
+#                 tools=tools or [],
+#             )
+#         except Exception as e:
+#             print("NVIDIA ERROR:", repr(e))
+#             if hasattr(e, "response"):
+#                 print("NVIDIA ERROR BODY:", e.response.text)
+#             raise
+
 async def ask_agent(messages, tools=None, cancel_event=None):
     if cancel_event and cancel_event.is_set():
         return None
+
+    try:
+        payload = {
+            "model": MODEL_NAME,
+            "messages": messages
+        }
+
+        if tools:
+            payload["tools"] = tools
+
+        return await openai.chat.completions.create(**payload)
+
+    except Exception as e:
+        print("NVIDIA ERROR:", repr(e))
+        if hasattr(e, "response"):
+            print("NVIDIA ERROR BODY:", e.response.text)
+        raise
     
-    return await openai.chat.completions.create(
-        model= MODEL_NAME,
-        messages=messages,
-        tools=tools or [],
-       
-    )   
-
 async def analyze_image(image_data, question="Describe this image."):
-
 
     groq_api_key = os.getenv("GROQ_API_KEY")
 
