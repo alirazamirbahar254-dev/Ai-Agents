@@ -1,0 +1,168 @@
+[1mdiff --git a/backend/controllers/chat.py b/backend/controllers/chat.py[m
+[1mindex 4f4ad0a..727fc15 100644[m
+[1m--- a/backend/controllers/chat.py[m
+[1m+++ b/backend/controllers/chat.py[m
+[36m@@ -236,7 +236,15 @@[m [mdef save_mcp_server(user_id, server_configs):[m
+             }[m
+ [m
+             for server in valid_configs:[m
+[31m-                servers[server["name"]] = server[m
+[32m+[m[32m                name = server["name"][m
+[32m+[m[32m                merged = dict(server)[m
+[32m+[m[32m                prev = servers.get(name)[m
+[32m+[m[32m                if isinstance(prev, dict):[m
+[32m+[m[32m                    if not merged.get("oauth_tokens") and prev.get("oauth_tokens"):[m
+[32m+[m[32m                        merged["oauth_tokens"] = prev["oauth_tokens"][m
+[32m+[m[32m                    if not merged.get("oauth_client_info") and prev.get("oauth_client_info"):[m
+[32m+[m[32m                        merged["oauth_client_info"] = prev["oauth_client_info"][m
+[32m+[m[32m                servers[name] = merged[m
+ [m
+             cursor.execute([m
+                 """[m
+[36m@@ -248,6 +256,44 @@[m [mdef save_mcp_server(user_id, server_configs):[m
+             )[m
+ [m
+ [m
+[32m+[m[32mdef delete_mcp_server(user_id, server_name: str) -> bool:[m
+[32m+[m[32m    if not isinstance(server_name, str) or not server_name.strip():[m
+[32m+[m[32m        return False[m
+[32m+[m
+[32m+[m[32m    target = server_name.strip().lower()[m
+[32m+[m[32m    with pool.connection() as conn:[m
+[32m+[m[32m        with conn.cursor() as cursor:[m
+[32m+[m[32m            cursor.execute([m
+[32m+[m[32m                "SELECT mcp_servers FROM users WHERE id = %s FOR UPDATE",[m
+[32m+[m[32m                (user_id,)[m
+[32m+[m[32m            )[m
+[32m+[m[32m            result = cursor.fetchone()[m
+[32m+[m[32m            existing_servers = result[0] if result and isinstance(result[0], list) else [][m
+[32m+[m
+[32m+[m[32m            kept = [[m
+[32m+[m[32m                server[m
+[32m+[m[32m                for server in existing_servers[m
+[32m+[m[32m                if not ([m
+[32m+[m[32m                    isinstance(server, dict)[m
+[32m+[m[32m                    and isinstance(server.get("name"), str)[m
+[32m+[m[32m                    and server["name"].strip().lower() == target[m
+[32m+[m[32m                )[m
+[32m+[m[32m            ][m
+[32m+[m
+[32m+[m[32m            if len(kept) == len(existing_servers):[m
+[32m+[m[32m                return False[m
+[32m+[m
+[32m+[m[32m            cursor.execute([m
+[32m+[m[32m                """[m
+[32m+[m[32m                UPDATE users[m
+[32m+[m[32m                SET mcp_servers = %s::jsonb[m
+[32m+[m[32m                WHERE id = %s[m
+[32m+[m[32m                """,[m
+[32m+[m[32m                (json.dumps(kept), user_id)[m
+[32m+[m[32m            )[m
+[32m+[m[32m            return True[m
+[32m+[m
+[32m+[m
+ def get_mcp_servers(user_id):[m
+     with pool.connection() as conn:[m
+         with conn.cursor() as cursor:[m
+[1mdiff --git a/backend/database/schema.sql b/backend/database/schema.sql[m
+[1mindex 34dfdf2..35276cc 100644[m
+[1m--- a/backend/database/schema.sql[m
+[1m+++ b/backend/database/schema.sql[m
+[36m@@ -5,7 +5,8 @@[m [mCREATE TABLE users(id int generated always as identity  primary key,[m
+                 password varchar(255) not null, created_at timestamp default current_timestamp,[m
+                 google_access_token text,[m
+                 google_refresh_token text,[m
+[31m-                google_token_expiry timestamp);[m
+[32m+[m[32m                google_token_expiry timestamp,[m
+[32m+[m[32m                mcp_servers jsonb default '[]'::jsonb);[m
+ [m
+ -- users conversation memory [m
+ CREATE TABLE memories(id int generated always as identity  primary key,[m
+[1mdiff --git a/backend/mcp_client.py b/backend/mcp_client.py[m
+[1mindex 980bd39..f876df7 100644[m
+[1m--- a/backend/mcp_client.py[m
+[1m+++ b/backend/mcp_client.py[m
+[36m@@ -1,19 +1,105 @@[m
+ from contextlib import asynccontextmanager[m
+ import json[m
+ import os[m
+[31m-from typing import Any[m
+[32m+[m[32mimport secrets[m
+[32m+[m[32mimport time[m
+[32m+[m[32mfrom typing import Any, Awaitable, Callable[m
+[32m+[m[32mfrom urllib.parse import urlencode, urljoin[m
+ [m
+ import anyio[m
+[32m+[m[32mimport httpx[m
+ from mcp import ClientSession, StdioServerParameters[m
+[32m+[m[32mfrom mcp.client.auth import OAuthClientProvider, PKCEParameters, TokenStorage[m
+[32m+[m[32mfrom mcp.client.auth.utils import ([m
+[32m+[m[32m    build_oauth_authorization_server_metadata_discovery_urls,[m
+[32m+[m[32m    build_protected_resource_metadata_discovery_urls,[m
+[32m+[m[32m    create_client_registration_request,[m
+[32m+[m[32m    create_oauth_metadata_request,[m
+[32m+[m[32m    extract_resource_metadata_from_www_auth,[m
+[32m+[m[32m    extract_scope_from_www_auth,[m
+[32m+[m[32m    get_client_metadata_scopes,[m
+[32m+[m[32m    handle_auth_metadata_response,[m
+[32m+[m[32m    handle_protected_resource_response,[m
+[32m+[m[32m    handle_registration_response,[m
+[32m+[m[32m)[m
+ from mcp.client.sse import sse_client[m
+ from mcp.client.stdio import get_default_environment, stdio_client[m
+ from mcp.client.streamable_http import ([m
+     create_mcp_http_client,[m
+     streamable_http_client,[m
+ )[m
+[32m+[m[32mfrom mcp.shared.auth import OAuthClientInformationFull, OAuthClientMetadata, OAuthToken[m
+ [m
+ DEFAULT_CONNECT_TIMEOUT = 30.0[m
+ DEFAULT_SSE_READ_TIMEOUT = 300.0[m
+[32m+[m[32mDEFAULT_API_KEY_HEADER = "X-API-Key"[m
+[32m+[m[32mDEFAULT_OAUTH_TTL_SECONDS = 600.0[m
+[32m+[m[32m_PENDING_OAUTH_FLOWS: dict[str, dict[str, Any]] = {}[m
+[32m+[m
+[32m+[m
+[32m+[m[32mclass MCPAuthRequiredError(Exception):[m
+[32m+[m[32m    """Raised when an MCP server requires authentication to connect."""[m
+[32m+[m
+[32m+[m[32m    def __init__([m
+[32m+[m[32m        self,[m
+[32m+[m[32m        message: str,[m
+[32m+[m[32m        *,[m
+[32m+[m[32m        server_url: str | None = None,[m
+[32m+[m[32m        auth_type: str = "unknown",[m
+[32m+[m[32m        authorization_url: str | None = None,[m
+[32m+[m[32m        state: str | None = None,[m
+[32m+[m[32m        www_authenticate: str | None = None,[m
+[32m+[m[32m        status_code: int | None = None,[m
+[32m+[m[32m    ):[m
+[32m+[m[32m        super().__init__(message)[m
+[32m+[m[32m        self.server_url = server_url[m
+[32m+[m[32m        self.auth_type = auth_type[m
+[32m+[m[32m        self.authorization_url = authorization_url[m
+[32m+[m[32m        self.state = state[m
+[32m+[m[32m        self.www_authenticate = www_authenticate[m
+[32m+[m[32m        self.status_code = status_code[m
+[32m+[m
+[32m+[m
+[32m+[m[32mclass DictTokenStorage(TokenStorage):[m
+[32m+[m[32m    """In-memory TokenStorage backed by serializable dicts for DB persistence."""[m
+[32m+[m
+[32m+[m[32m    def __init__([m
+[32m+[m[32m        self,[m
+[32m+[m[32m        tokens: dict[str, Any] | None = None,[m
+[32m+[m[32m        client_info: dict[str, Any] | None = None,[m
+[32m+[m[32m        on_tokens_updated: Callable[[dict[str, Any]], Any] | None = None,[m
+[32m+[m[32m        on_client_info_updated: Callable[[dict[str, Any]], Any] | None = None,[m
+[32m+[m[32m    ):[m
+[32m+[m[32m        self._tokens = OAuthToken.model_validate(tokens) if isinstance(tokens, dict) and tokens.get("access_token") else None[m
+[32m+[m[32m        self._client_info = ([m
+[32m+[m[32m            OAuthClientInformationFull.model_validate(client_info)[m
+[32m+[m[32m            if isinstance(client_info, dict) and client_info.get("client_id")[m
+[32m+[m[32m            else None[m
+[32m+[m[32m        )[m
+[32m+[m[32m        self._on_tokens_updated = on_tokens_updated[m
+[32m+[m[32m        self._on_client_info_updated = on_client_info_updated[m
+[32m+[m
+[32m+[m[32m    async def get_tokens(self) -> OA

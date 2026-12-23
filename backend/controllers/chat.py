@@ -236,7 +236,15 @@ def save_mcp_server(user_id, server_configs):
             }
 
             for server in valid_configs:
-                servers[server["name"]] = server
+                name = server["name"]
+                merged = dict(server)
+                prev = servers.get(name)
+                if isinstance(prev, dict):
+                    if not merged.get("oauth_tokens") and prev.get("oauth_tokens"):
+                        merged["oauth_tokens"] = prev["oauth_tokens"]
+                    if not merged.get("oauth_client_info") and prev.get("oauth_client_info"):
+                        merged["oauth_client_info"] = prev["oauth_client_info"]
+                servers[name] = merged
 
             cursor.execute(
                 """
@@ -246,6 +254,44 @@ def save_mcp_server(user_id, server_configs):
                 """,
                 (json.dumps(list(servers.values())), user_id)
             )
+
+
+def delete_mcp_server(user_id, server_name: str) -> bool:
+    if not isinstance(server_name, str) or not server_name.strip():
+        return False
+
+    target = server_name.strip().lower()
+    with pool.connection() as conn:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT mcp_servers FROM users WHERE id = %s FOR UPDATE",
+                (user_id,)
+            )
+            result = cursor.fetchone()
+            existing_servers = result[0] if result and isinstance(result[0], list) else []
+
+            kept = [
+                server
+                for server in existing_servers
+                if not (
+                    isinstance(server, dict)
+                    and isinstance(server.get("name"), str)
+                    and server["name"].strip().lower() == target
+                )
+            ]
+
+            if len(kept) == len(existing_servers):
+                return False
+
+            cursor.execute(
+                """
+                UPDATE users
+                SET mcp_servers = %s::jsonb
+                WHERE id = %s
+                """,
+                (json.dumps(kept), user_id)
+            )
+            return True
 
 
 def get_mcp_servers(user_id):
