@@ -5,7 +5,6 @@ import { getValidToken, redirectToLogin } from './services/auth.js'
 import {useEffect, useRef, useState} from 'react'
 import Sidebar from "./components/sidebar/Sidebar.jsx";
 import MessageList from "./components/MessageList.jsx";
-import ConnectMCP from "./components/ConnectMCP.jsx";
 
 import { ArrowUp,Square,Plus, Mic, X } from 'lucide-react';
 

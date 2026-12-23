@@ -1,7 +1,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import ReactMarkdown from "react-markdown"
-import { Check, CircleX, Copy, Eye, Pencil } from 'lucide-react'
+import { Check, CircleX, Copy,Pencil } from 'lucide-react'
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { oneDark } from "react-syntax-highlighter/dist/esm/styles/prism";
 
