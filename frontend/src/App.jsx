@@ -15,7 +15,6 @@ function App (){
     const [messages, setMessages] = useState([])
     const [selectedFile, setSelectedFile] = useState(null)
     const [chatId, setChatId] = useState(null);
-    const [showMCP, setShowMCP] = useState(false)
     const abortControllerRef = useRef(null)
     const stopGeneration = () => {
     abortControllerRef.current?.abort()
