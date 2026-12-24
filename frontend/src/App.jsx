@@ -210,7 +210,7 @@ function App (){
                 isChatPending={messages.some((item) => item.pending)}
                 setMessages={setMessages}
                 setChatId={setChatId}
-                setShowMCP={setShowMCP}
+    
                 
             />
 
