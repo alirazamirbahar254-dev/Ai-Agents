@@ -205,20 +205,6 @@ def save_mcp_server(user_id, server_configs):
     if isinstance(server_configs, dict):
         server_configs = [server_configs]
 
-    valid_configs = []
-    for server in server_configs or []:
-        if not isinstance(server, dict) or not server.get("name"):
-            continue
-        transport = (server.get("transport") or "").lower().replace("_", "-")
-        if transport == "stdio" and not server.get("command"):
-            continue
-        if transport in ("sse", "streamable-http", "http") and not server.get("server_url"):
-            continue
-        valid_configs.append(server)
-
-    if not valid_configs:
-        return
-
     with pool.connection() as conn:
         with conn.cursor() as cursor:
             cursor.execute(
@@ -227,24 +213,15 @@ def save_mcp_server(user_id, server_configs):
             )
 
             result = cursor.fetchone()
-            existing_servers = result[0] if result and isinstance(result[0], list) else []
+            existing_servers = result[0] if result and result[0] else []
 
             servers = {
                 server["name"]: server
                 for server in existing_servers
-                if isinstance(server, dict) and server.get("name")
             }
 
-            for server in valid_configs:
-                name = server["name"]
-                merged = dict(server)
-                prev = servers.get(name)
-                if isinstance(prev, dict):
-                    if not merged.get("oauth_tokens") and prev.get("oauth_tokens"):
-                        merged["oauth_tokens"] = prev["oauth_tokens"]
-                    if not merged.get("oauth_client_info") and prev.get("oauth_client_info"):
-                        merged["oauth_client_info"] = prev["oauth_client_info"]
-                servers[name] = merged
+            for server in server_configs:
+                servers[server["name"]] = server
 
             cursor.execute(
                 """
@@ -254,46 +231,7 @@ def save_mcp_server(user_id, server_configs):
                 """,
                 (json.dumps(list(servers.values())), user_id)
             )
-
-
-def delete_mcp_server(user_id, server_name: str) -> bool:
-    if not isinstance(server_name, str) or not server_name.strip():
-        return False
-
-    target = server_name.strip().lower()
-    with pool.connection() as conn:
-        with conn.cursor() as cursor:
-            cursor.execute(
-                "SELECT mcp_servers FROM users WHERE id = %s FOR UPDATE",
-                (user_id,)
-            )
-            result = cursor.fetchone()
-            existing_servers = result[0] if result and isinstance(result[0], list) else []
-
-            kept = [
-                server
-                for server in existing_servers
-                if not (
-                    isinstance(server, dict)
-                    and isinstance(server.get("name"), str)
-                    and server["name"].strip().lower() == target
-                )
-            ]
-
-            if len(kept) == len(existing_servers):
-                return False
-
-            cursor.execute(
-                """
-                UPDATE users
-                SET mcp_servers = %s::jsonb
-                WHERE id = %s
-                """,
-                (json.dumps(kept), user_id)
-            )
-            return True
-
-
+            
 def get_mcp_servers(user_id):
     with pool.connection() as conn:
         with conn.cursor() as cursor:
@@ -302,4 +240,4 @@ def get_mcp_servers(user_id):
                 (user_id,)
             )
             result = cursor.fetchone()
-            return result[0] if result and isinstance(result[0], list) else []
+            return result[0] if result else []
