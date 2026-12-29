@@ -3,7 +3,7 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from mcp.client.streamable_http import streamablehttp_client
 from mcp.client.sse import sse_client
-import asyncio,re,httpx
+import asyncio,re,httpx,os
 
 from urllib.parse import urlparse
 
@@ -27,6 +27,32 @@ async def fetch_authorization_metadata(auth_server_url):
         response = await client.get(metadata_url)
         response.raise_for_status()
         return response.json()
+
+async def dynamic_client_registration(auth_authorization_metadata):
+    DCR = auth_authorization_metadata["registration_endpoint"]
+
+    if os.getenv("ENVIRONMENT") == "production":
+        redirect_uri = "https://your-backend-domain.com/mcp/oauth/callback"
+    else:
+        redirect_uri = "http://localhost:8000/mcp/oauth/callback"
+
+    client_data = {
+        "client_name": "AI Agent",
+        "redirect_uris": [redirect_uri],
+        "grant_types": ["authorization_code"],
+        "response_types": ["code"],
+        "token_endpoint_auth_method": "none"
+    }
+    async with httpx.AsyncClient() as client:
+        response = await client.post(DCR, json=client_data)
+        response.raise_for_status()
+        return response.json()
+
+    async with httpx.AsyncClient() as client:
+        response = await client.post(DCR, json=client_data)
+        response.raise_for_status()
+        return response.json()
+
 
 async def extract_meta_data(response):
     if response is None:
@@ -73,6 +99,11 @@ async def connect_mcp(
     auth_server_url = metadata["authorization_servers"][0]
     auth_metadata = await fetch_authorization_metadata(auth_server_url)
     print("Authorization Server Metadata:", auth_metadata)
+    print("Grant Types:", auth_metadata.get("grant_types_supported"))
+    print("Response Types:", auth_metadata.get("response_types_supported"))
+    print("PKCE Methods:", auth_metadata.get("code_challenge_methods_supported"))
+    print("Scopes:", auth_metadata.get("scopes_supported"))
+    print("Registration Endpoint:", auth_metadata.get("registration_endpoint"))
 
     if transport == "stdio":
         if not command:
