@@ -19,6 +19,14 @@ async def fetch_matadata(metadata_url):
         response = await client.get(metadata_url)
         response.raise_for_status()
         return response.json()
+    
+async def fetch_authorization_metadata(auth_server_url):
+    metadata_url = f"{auth_server_url}/.well-known/oauth-authorization-server"
+
+    async with httpx.AsyncClient() as client:
+        response = await client.get(metadata_url)
+        response.raise_for_status()
+        return response.json()
 
 async def extract_meta_data(response):
     if response is None:
@@ -62,6 +70,9 @@ async def connect_mcp(
     print("MCP Status:", response.status_code)
     metadata = await extract_meta_data(response)
     print("Protected Resource Metadata:", metadata)
+    auth_server_url = metadata["authorization_servers"][0]
+    auth_metadata = await fetch_authorization_metadata(auth_server_url)
+    print("Authorization Server Metadata:", auth_metadata)
 
     if transport == "stdio":
         if not command:
