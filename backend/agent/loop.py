@@ -342,6 +342,8 @@ async def _run_tool_loop(messages, chat_history, user_id, cancel_event, tool_def
                     else:
                         result_text = f"Error: Unknown tool '{tool_name}'"
                 except BaseException as exc:
+                    if "Please authorize:" in str(exc):
+                        result_text = str(exc).replace("Please authorize: ", "")
                     if isinstance(exc, (KeyboardInterrupt, SystemExit)):
                         raise
                     result_text = f"Error executing tool '{tool_name}': {unwrap_exception(exc)}"
@@ -441,11 +443,11 @@ async def run_agent(
                     discovered_tools = await discover_tools(session)
 
                 cache_tools(cache_key, discovered_tools)
-
             except Exception as exc:
-                print(
-                    f"MCP registration discovery failed: {unwrap_exception(exc)}"
-                )
+                if "Please authorize:" in str(exc):
+                    return str(exc).replace("Please authorize: ", "")
+                
+
     mcp_configs = get_mcp_servers(user_id) or []
 
     messages = system_prompte(long_term_memory) + chat_history
