@@ -15,14 +15,16 @@ def generate_pkce():
 
     return code_verifier, code_challenge
 
-def generate_authorization_url(auth_metadata, client_id, redirect_uri, code_challenge):
+def generate_authorization_url(auth_metadata, client_id, redirect_uri, code_challenge, metadata):
     authorization_endpoint = auth_metadata["authorization_endpoint"]
     params = {
         "client_id":client_id,
         "response_type": "code",
         "code_challenge": code_challenge,
         "code_challenge_method": "S256",
-        "scope": "tasks:read"
+        "scope": "tasks:read",
+        "redirect_uri": redirect_uri,
+        "resource": metadata,
     }
 
     query_string = urlencode(params)
@@ -51,12 +53,12 @@ async def fetch_authorization_metadata(auth_server_url):
         return response.json()
 
 async def dynamic_client_registration(auth_authorization_metadata):
-    DCR = auth_authorization_metadata["registration_endpoint"]
-
     if os.getenv("ENVIRONMENT") == "production":
         redirect_uri = "https://your-backend-domain.com/mcp/oauth/callback"
     else:
         redirect_uri = "http://localhost:8000/mcp/oauth/callback"
+
+    DCR = auth_authorization_metadata["registration_endpoint"]
 
     client_data = {
         "client_name": "AI Agent",
@@ -65,10 +67,14 @@ async def dynamic_client_registration(auth_authorization_metadata):
         "response_types": ["code"],
         "token_endpoint_auth_method": "none"
     }
+    
     async with httpx.AsyncClient() as client:
         response = await client.post(DCR, json=client_data)
         response.raise_for_status()
-        return response.json()
+        return {
+            **response.json(),
+            "redirect_uri": redirect_uri
+        }
 
     async with httpx.AsyncClient() as client:
         response = await client.post(DCR, json=client_data)
@@ -115,17 +121,24 @@ async def connect_mcp(
         request_headers["Authorization"] = f"Bearer {auth_token}"
 
     response = await auth_headers(server_url)
-    print("MCP Status:", response.status_code)
     metadata = await extract_meta_data(response)
-    print("Protected Resource Metadata:", metadata)
     auth_server_url = metadata["authorization_servers"][0]
     auth_metadata = await fetch_authorization_metadata(auth_server_url)
-    print("Authorization Server Metadata:", auth_metadata)
-    print("Grant Types:", auth_metadata.get("grant_types_supported"))
-    print("Response Types:", auth_metadata.get("response_types_supported"))
-    print("PKCE Methods:", auth_metadata.get("code_challenge_methods_supported"))
-    print("Scopes:", auth_metadata.get("scopes_supported"))
-    print("Registration Endpoint:", auth_metadata.get("registration_endpoint"))
+    client_info = await dynamic_client_registration(auth_metadata)
+    redirect_uri = client_info["redirect_uri"]
+    client_id = client_info["client_id"]
+
+    code_verifier, code_challenge = generate_pkce()
+    authorization_url = generate_authorization_url(
+        auth_metadata,
+        client_id,
+        redirect_uri,
+        code_challenge,
+        metadata["resource"]
+    )
+
+    raise Exception(f"Please authorize: {authorization_url}")
+        
 
     if transport == "stdio":
         if not command:
