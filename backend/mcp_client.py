@@ -3,6 +3,41 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from mcp.client.streamable_http import streamablehttp_client
 from mcp.client.sse import sse_client
+import asyncio,re,httpx
+
+from urllib.parse import urlparse
+
+# MCP tool definitions cache
+MCP_TOOL_CACHE = {}
+async def auth_headers(server_url):
+    async with httpx.AsyncClient() as client:
+        response = await client.get(server_url)
+        return response
+
+async def fetch_matadata(metadata_url):
+    async with httpx.AsyncClient() as client:
+        response = await client.get(metadata_url)
+        response.raise_for_status()
+        return response.json()
+
+async def extract_meta_data(response):
+    if response is None:
+        return None
+    
+    challenge = response.headers.get("WWW-Authenticate")
+
+    if challenge is None:
+        return None
+    
+    match = re.search(r'resource_metadata="([^"]+)"', challenge)
+
+    if match:
+        metadata_url = match.group(1)
+        metadata = await fetch_matadata(metadata_url)
+        print(metadata)
+        return metadata
+    return None
+
 
 @asynccontextmanager
 async def connect_mcp(
@@ -12,7 +47,10 @@ async def connect_mcp(
     headers: dict = None,
     command: str = None,
     args: list = None,
-    env: dict = None
+    env: dict = None,
+    cwd: str = None,
+    timeout: float = 15.0,
+
 ):
     
     request_headers = dict(headers or {})
@@ -20,7 +58,11 @@ async def connect_mcp(
     if auth_token:
         request_headers["Authorization"] = f"Bearer {auth_token}"
 
-    # STDIO
+    response = await auth_headers(server_url)
+    print("MCP Status:", response.status_code)
+    metadata = await extract_meta_data(response)
+    print("Protected Resource Metadata:", metadata)
+
     if transport == "stdio":
         if not command:
             raise ValueError("STDIO command is required")
@@ -28,42 +70,146 @@ async def connect_mcp(
         server_params = StdioServerParameters(
             command=command,
             args=args or [],
-            env=env or None
+            env=env or None,
+            cwd=cwd,
         )
 
         async with stdio_client(server_params) as (read, write):
             async with ClientSession(read, write) as session:
-                await session.initialize()
+                await asyncio.wait_for(session.initialize(), timeout=timeout)
                 yield session
 
-    # SSE
     elif transport == "sse":
         async with sse_client(
             server_url,
-            headers=request_headers
+            headers=request_headers,
         ) as (read, write):
             async with ClientSession(read, write) as session:
-                await session.initialize()
+                await asyncio.wait_for(session.initialize(), timeout=timeout)
                 yield session
 
-    # Streamable HTTP
     else:
         async with streamablehttp_client(
             server_url,
-            headers=request_headers
+            headers=request_headers,
         ) as (read, write, get_session_id):
             async with ClientSession(read, write) as session:
-                await session.initialize()
+                await asyncio.wait_for(session.initialize(), timeout=timeout)
                 yield session
 
 async def discover_tools(session):
     result = await session.list_tools()
     return result.tools
 
+def get_cached_tools(server_key):
+    return MCP_TOOL_CACHE.get(server_key)
+
+
+def cache_tools(server_key, tools):
+    MCP_TOOL_CACHE[server_key] = [
+        {
+            "name": tool.name,
+            "description": tool.description or "",
+            "input_schema": get_tool_input_schema(tool),
+        }
+        for tool in tools
+    ]
+    
+def remove_cached_tools(server_key):
+    MCP_TOOL_CACHE.pop(server_key, None)
 
 async def execute_tool(session, tool_name, arguments):
     result = await session.call_tool(
         tool_name,
         arguments=arguments
     )
+
     return result
+def normalize_transport(raw_transport=None, server_url=None, command=None):
+    transport = (raw_transport or "").lower().strip()
+
+    if transport in ("stdio",):
+        return "stdio"
+
+    if transport in ("sse",):
+        return "sse"
+
+    if transport in ("streamable-http", "streamable_http", "http"):
+        return "streamable-http"
+
+    if command:
+        return "stdio"
+
+    return "streamable-http"
+
+
+def get_tool_input_schema(tool):
+    schema = getattr(tool, "inputSchema", None)
+
+    if isinstance(schema, dict):
+        return schema
+
+    return {"type": "object", "properties": {}}
+
+def format_tool_result(result):
+    if getattr(result, "isError", False):
+        prefix = "Error: "
+    else:
+        prefix = ""
+
+    content = getattr(result, "content", None) or []
+
+    texts = [
+        item.text
+        for item in content
+        if getattr(item, "type", None) == "text"
+    ]
+
+    if texts:
+        return prefix + "\n".join(texts)
+
+    structured = getattr(result, "structuredContent", None)
+
+    if structured is not None:
+        import json
+        return prefix + json.dumps(structured, ensure_ascii=False)
+
+    return prefix + "No result"
+
+def unwrap_exception(exc):
+    if isinstance(exc, BaseExceptionGroup):
+        return "; ".join(unwrap_exception(e) for e in exc.exceptions)
+
+    cause = exc.__cause__ or exc.__context__
+
+    if cause:
+        return unwrap_exception(cause)
+    return str(exc)
+# url se name and url alag kertaahai 
+def extract_url(message):
+    url_pattern = r'(https?://\S+|www\.\S+)'
+    url = re.findall(url_pattern, message)
+    if url:
+        return url[0]
+    return None
+
+# name se extra chisein alag kertaa hai 
+def extract_server_name(url):
+    server_name = urlparse(url).hostname
+
+    if not server_name:
+        return None
+    
+    parts = server_name.split("-")
+    name = "-".join(parts[:2])
+
+    return name
+
+# name and url leke use kertaa hai 
+def create_server_config(name, url):
+
+   return {
+        "name":name,
+        "server_url":url,
+        "transport":"streamable-http"
+    }
