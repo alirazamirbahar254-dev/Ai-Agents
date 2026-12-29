@@ -1,10 +1,11 @@
 import os
 
 # the name of model we are using for the LLM
-MODEL_NAME = "nvidia/nemotron-3-ultra-550b-a55b"
+# MODEL_NAME = "nvidia/nemotron-3-ultra-550b-a55b"
 # MODEL_NAME = "openai/gpt-oss-120b"
-VISION_BASE_URL = os.getenv("VISION_BASE_URL")
+MODEL_NAME = "nvidia/nemotron-3.5-lightning:free"
 
+VISION_BASE_URL = os.getenv("VISION_BASE_URL")
 B_url = "http://127.0.0.1:8000"
 
 # Google OAuth configuration
@@ -17,7 +18,6 @@ GOOGLE_REDIRECT_URI_LOCAL = os.getenv(
 )
 GOOGLE_REDIRECT_URI_PRODUCTION = os.getenv(
     "GOOGLE_REDIRECT_URI_PRODUCTION",
-    # "https://ai-agent-wine-nine.vercel.app/google/callback"
     "https://ai-agents-inky-mu.vercel.app/google/callback",
 )
 

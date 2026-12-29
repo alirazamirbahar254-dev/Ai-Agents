@@ -241,3 +241,33 @@ def get_mcp_servers(user_id):
             )
             result = cursor.fetchone()
             return result[0] if result else []
+
+def remove_mcp_server(user_id, server_name):
+    with pool.connection() as conn:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT mcp_servers FROM users
+                WHERE id = %s FOR UPDATE
+                """,
+                (user_id,)
+            )
+
+            result = cursor.fetchone()
+            servers = result[0] if result and result[0] else []
+
+            updated_servers = [
+                server for server in servers
+                if server["name"].lower() != server_name.lower()
+            ]
+
+            cursor.execute(
+                """
+                UPDATE users
+                SET mcp_servers = %s::jsonb
+                WHERE id = %s
+                """,
+                (json.dumps(updated_servers), user_id)
+            )
+
+            return len(servers) != len(updated_servers)

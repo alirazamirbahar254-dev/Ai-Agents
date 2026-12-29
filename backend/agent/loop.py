@@ -1,30 +1,33 @@
 # Manages the agent loop, executes requested tools, and returns results to the LLM.
-
 from contextlib import AsyncExitStack
 import hashlib
 import json
 import re
 import shlex
 import tomllib
-
 from agent.llm import analyze_image, ask_agent
 from agent.prompts import system_prompte
-from controllers.chat import get_mcp_servers, save_mcp_server
+from controllers.chat import get_mcp_servers, save_mcp_server, remove_mcp_server
 from controllers.memory import get_memory
+
 from mcp_client import (
     connect_mcp,
     discover_tools,
     execute_tool,
     format_tool_result,
-    get_tool_input_schema,
     normalize_transport,
     unwrap_exception,
+    get_cached_tools,
+    cache_tools,
+    extract_url,
+    extract_server_name,
+    create_server_config,
 )
+
 from tools import TOOL_DEFINITIONS, TOOLS
 
 MCP_CONNECT_TIMEOUT = 15.0
 MAX_TOOL_NAME_LENGTH = 64
-
 
 def _normalize_server_entry(name: str, server: dict, client: str = "") -> dict | None:
     if not isinstance(name, str) or not name.strip() or not isinstance(server, dict):
@@ -42,6 +45,7 @@ def _normalize_server_entry(name: str, server: dict, client: str = "") -> dict |
                 "endpoint",
                 "uri",
             )
+
             if isinstance(server.get(key), str) and server.get(key).strip()
         ),
         None,
@@ -57,6 +61,7 @@ def _normalize_server_entry(name: str, server: dict, client: str = "") -> dict |
         or server.get("connectionType")
         or ""
     )
+
     if not raw_transport and server.get("httpUrl"):
         raw_transport = "streamable-http"
     elif not raw_transport and server_url and client == "gemini":
@@ -68,6 +73,7 @@ def _normalize_server_entry(name: str, server: dict, client: str = "") -> dict |
             server_url=server_url,
             command=command,
         )
+
     except ValueError:
         return None
 
@@ -80,6 +86,7 @@ def _normalize_server_entry(name: str, server: dict, client: str = "") -> dict |
     raw_headers = server.get("headers")
     raw_http_headers = server.get("http_headers")
     headers = {}
+
     if isinstance(raw_headers, dict):
         headers.update(raw_headers)
     if isinstance(raw_http_headers, dict):
@@ -109,12 +116,10 @@ def _normalize_server_entry(name: str, server: dict, client: str = "") -> dict |
         "cwd": cwd if transport == "stdio" else None,
     }
 
-
 def is_valid_mcp_server(server: dict) -> bool:
     if not isinstance(server, dict):
         return False
     return _normalize_server_entry(server.get("name"), server) is not None
-
 
 def sanitize_tool_name(server_name: str, tool_name: str, used_names: set[str]) -> str:
     raw = f"{server_name}__{tool_name}"
@@ -131,6 +136,9 @@ def sanitize_tool_name(server_name: str, tool_name: str, used_names: set[str]) -
     used_names.add(candidate)
     return candidate
 
+def get_mcp_cache_key(server_config):
+    config = json.dumps(server_config, sort_keys=True)
+    return hashlib.sha256(config.encode()).hexdigest()
 
 def parse_mcp_config(user_message: str):
     if not isinstance(user_message, str):
@@ -154,6 +162,7 @@ def parse_mcp_config(user_message: str):
                         for name, server in servers.items()
                         if (entry := _normalize_server_entry(name, server)) is not None
                     ]
+                    
                     if parsed:
                         return parsed
             except (json.JSONDecodeError, AttributeError):
@@ -251,10 +260,10 @@ def parse_mcp_config(user_message: str):
             "args": command_args,
             "env": env,
         },
+
         client=client,
     )
     return [entry] if entry else None
-
 
 async def _run_tool_loop(messages, chat_history, user_id, cancel_event, tool_definitions, mcp_tool_routes):
     response = await ask_agent(
@@ -269,7 +278,17 @@ async def _run_tool_loop(messages, chat_history, user_id, cancel_event, tool_def
         if cancel_event and cancel_event.is_set():
             return None
 
-        assistant_msg = response.choices[0].message.model_dump()
+        assistant_msg = {
+            "role": "assistant",
+            "content": response.choices[0].message.content,
+        }
+
+        if response.choices[0].message.tool_calls:
+            assistant_msg["tool_calls"] = [
+                tool_call.model_dump()
+                for tool_call in response.choices[0].message.tool_calls
+            ]
+
         messages.append(assistant_msg)
         chat_history.append(assistant_msg)
 
@@ -288,12 +307,29 @@ async def _run_tool_loop(messages, chat_history, user_id, cancel_event, tool_def
                 try:
                     if tool_name in mcp_tool_routes:
                         route = mcp_tool_routes[tool_name]
-                        mcp_result = await execute_tool(
-                            route["session"],
-                            route["tool_name"],
-                            args,
-                        )
+
+                        config = route["server_config"]
+
+                        async with connect_mcp(
+                            server_url=config.get("server_url"),
+                            auth_token=config.get("auth_token"),
+                            transport=config.get("transport"),
+                            headers=config.get("headers"),
+                            command=config.get("command"),
+                            args=config.get("args"),
+                            env=config.get("env"),
+                            cwd=config.get("cwd"),
+                            timeout=MCP_CONNECT_TIMEOUT,
+                        ) as session:
+                            mcp_result = await execute_tool(
+                                session,
+                                route["tool_name"],
+                                args,
+                            )
+
+                           
                         result_text = format_tool_result(mcp_result)
+                                        
                     elif tool_name in TOOLS:
                         if tool_name in (
                             "create_event",
@@ -323,6 +359,7 @@ async def _run_tool_loop(messages, chat_history, user_id, cancel_event, tool_def
             tools=tool_definitions,
             cancel_event=cancel_event,
         )
+
         if response is None:
             return None
 
@@ -331,8 +368,8 @@ async def _run_tool_loop(messages, chat_history, user_id, cancel_event, tool_def
         "role": "assistant",
         "content": content,
     })
-    return content
 
+    return content
 
 async def run_agent(
     chat_history,
@@ -343,13 +380,72 @@ async def run_agent(
     mcp_server_url=None,
     mcp_auth_token=None,
 ):
+    
     long_term_memory = get_memory(user_id)
     user_message = chat_history[-1]["content"]
-    mcp_config = parse_mcp_config(user_message)
+   
+    disconnect_match = re.match(
+        r"^\s*disconnect\s+(?:mcp\s+server\s+)?(.+?)\s*$",
+        user_message,
+        re.IGNORECASE
+    )
+
+    if disconnect_match:
+        server_name = disconnect_match.group(1).strip()
+
+        servers = get_mcp_servers(user_id) or []
+        server = next(
+            (s for s in servers if s["name"].lower() == server_name.lower()),
+            None
+        )
+
+        if not server:
+            return f"MCP server '{server_name}' is not connected."
+
+        normalized = _normalize_server_entry(server["name"], server)
+
+        if normalized:
+            cache_key = get_mcp_cache_key(normalized)
+            remove_cached_tools(cache_key)
+
+        remove_mcp_server(user_id, server_name)
+
+        return f"MCP server '{server_name}' disconnected successfully."
+    server_url = extract_url(user_message)
+    name = extract_server_name(server_url)
+    server_config = create_server_config(name, server_url)
+
+    if server_url and name:
+        mcp_config = [server_config]
+    else:
+        mcp_config = parse_mcp_config(user_message)
 
     if mcp_config:
         save_mcp_server(user_id, mcp_config)
 
+        for server_config in mcp_config:
+            cache_key = get_mcp_cache_key(server_config)
+
+            try:
+                async with connect_mcp(
+                    server_url=server_config.get("server_url"),
+                    auth_token=server_config.get("auth_token"),
+                    transport=server_config.get("transport"),
+                    headers=server_config.get("headers"),
+                    command=server_config.get("command"),
+                    args=server_config.get("args"),
+                    env=server_config.get("env"),
+                    cwd=server_config.get("cwd"),
+                    timeout=MCP_CONNECT_TIMEOUT,
+                ) as session:
+                    discovered_tools = await discover_tools(session)
+
+                cache_tools(cache_key, discovered_tools)
+
+            except Exception as exc:
+                print(
+                    f"MCP registration discovery failed: {unwrap_exception(exc)}"
+                )
     mcp_configs = get_mcp_servers(user_id) or []
 
     messages = system_prompte(long_term_memory) + chat_history
@@ -375,75 +471,48 @@ async def run_agent(
         for td in all_tool_definitions
         if isinstance(td, dict) and isinstance(td.get("function"), dict) and td["function"].get("name")
     }
+
     mcp_tool_routes = {}
 
-    if mcp_configs:
-        async with AsyncExitStack() as stack:
-            for raw_config in mcp_configs:
-                server_config = (
-                    _normalize_server_entry(raw_config.get("name"), raw_config)
-                    if isinstance(raw_config, dict)
-                    else None
-                )
-                if server_config is None:
-                    print(f"Skipping invalid MCP server config: {raw_config!r}")
-                    continue
+    for raw_config in mcp_configs:
+        server_config = (
+            _normalize_server_entry(raw_config.get("name"), raw_config)
+            if isinstance(raw_config, dict)
+            else None
+        )
 
-                try:
-                    session = await stack.enter_async_context(
-                        connect_mcp(
-                            server_url=server_config.get("server_url"),
-                            auth_token=server_config.get("auth_token"),
-                            transport=server_config.get("transport"),
-                            headers=server_config.get("headers"),
-                            command=server_config.get("command"),
-                            args=server_config.get("args"),
-                            env=server_config.get("env"),
-                            cwd=server_config.get("cwd"),
-                            timeout=MCP_CONNECT_TIMEOUT,
-                        )
-                    )
-                except BaseException as e:
-                    if isinstance(e, (KeyboardInterrupt, SystemExit)):
-                        raise
-                    print(f"MCP server '{server_config['name']}' connection failed: {unwrap_exception(e)}")
-                    continue
+        if server_config is None:
+            continue
 
-                try:
-                    discovered_tools = await discover_tools(session)
-                except BaseException as e:
-                    if isinstance(e, (KeyboardInterrupt, SystemExit)):
-                        raise
-                    print(f"MCP server '{server_config['name']}' tool discovery failed: {unwrap_exception(e)}")
-                    continue
+        cache_key = get_mcp_cache_key(server_config)
+        cached_tools = get_cached_tools(cache_key)
 
-                for tool in discovered_tools:
-                    exposed_name = sanitize_tool_name(
-                        server_config["name"],
-                        tool.name,
-                        used_tool_names,
-                    )
-                    mcp_tool_routes[exposed_name] = {
-                        "session": session,
-                        "tool_name": tool.name,
-                    }
-                    all_tool_definitions.append({
-                        "type": "function",
-                        "function": {
-                            "name": exposed_name,
-                            "description": tool.description or "",
-                            "parameters": get_tool_input_schema(tool),
-                        },
-                    })
-
-            return await _run_tool_loop(
-                messages,
-                chat_history,
-                user_id,
-                cancel_event,
-                all_tool_definitions,
-                mcp_tool_routes,
+        if cached_tools is None:
+            print(
+                f"MCP tools not cached for server '{server_config['name']}'"
             )
+            continue
+
+        for tool in cached_tools:
+            exposed_name = sanitize_tool_name(
+                server_config["name"],
+                tool["name"],
+                used_tool_names,
+            )
+
+            mcp_tool_routes[exposed_name] = {
+                "server_config": server_config,
+                "tool_name": tool["name"],
+            }
+
+            all_tool_definitions.append({
+                "type": "function",
+                "function": {
+                    "name": exposed_name,
+                    "description": tool["description"],
+                    "parameters": tool["input_schema"],
+                },
+            })
 
     return await _run_tool_loop(
         messages,

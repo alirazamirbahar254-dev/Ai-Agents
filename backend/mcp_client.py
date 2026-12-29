@@ -3,12 +3,34 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from mcp.client.streamable_http import streamablehttp_client
 from mcp.client.sse import sse_client
-import asyncio,re,httpx,os
+import asyncio,re,httpx,os,secrets,hashlib,base64
+from urllib.parse import urlparse,urlencode
 
-from urllib.parse import urlparse
+def generate_pkce():
+    code_verifier = secrets.token_urlsafe(64)
+
+    code_challenge = base64.urlsafe_b64encode(
+        hashlib.sha256(code_verifier.encode()).digest()
+    ).decode().rstrip("=")
+
+    return code_verifier, code_challenge
+
+def generate_authorization_url(auth_metadata, client_id, redirect_uri, code_challenge):
+    authorization_endpoint = auth_metadata["authorization_endpoint"]
+    params = {
+        "client_id":client_id,
+        "response_type": "code",
+        "code_challenge": code_challenge,
+        "code_challenge_method": "S256",
+        "scope": "tasks:read"
+    }
+
+    query_string = urlencode(params)
+    return f"{authorization_endpoint}?{query_string}"
 
 # MCP tool definitions cache
 MCP_TOOL_CACHE = {}
+
 async def auth_headers(server_url):
     async with httpx.AsyncClient() as client:
         response = await client.get(server_url)

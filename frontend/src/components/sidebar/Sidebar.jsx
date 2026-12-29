@@ -2,7 +2,7 @@ import "./Sidebar.css";
 import apirequest from '../../services/api.js'
 import { getValidToken, redirectToLogin } from "../../services/auth.js";
 import { B_url } from "../../config.js";
-import {Bot, Search, PanelLeft, MessageSquarePlus, CalendarClock, Network, CalendarDays, History, LogOut, Trash2} from 'lucide-react';
+import {Bot, Search, PanelLeft, MessageSquarePlus, CalendarClock, CalendarDays, History, LogOut, Trash2,MoreVertical} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react'
 
 function Sidebar({isOpen, onToggle, chatId, isChatPending, setMessages, setChatId}){
