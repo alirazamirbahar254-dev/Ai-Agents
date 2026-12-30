@@ -171,7 +171,25 @@ async def dynamic_client_registration(auth_authorization_metadata):
         )
 
     DCR = auth_authorization_metadata.get("registration_endpoint")
+
     if not DCR:
+        auth_url = auth_authorization_metadata.get(
+            "authorization_endpoint", ""
+        )
+
+        if urlparse(auth_url).hostname == "github.com":
+            client_id = os.getenv("GITHUB_CLIENT_ID")
+            client_secret = os.getenv("GITHUB_CLIENT_SECRET")
+
+            if not client_id or not client_secret:
+                raise ValueError("GitHub OAuth credentials missing")
+
+            return {
+                "client_id": client_id,
+                "client_secret": client_secret,
+                "redirect_uri": redirect_uri
+            }
+
         raise ValueError(
             "OAuth Dynamic Client Registration is not supported by this server"
         )
@@ -307,6 +325,7 @@ async def connect_mcp(
                 PENDING_OAUTH[state] = {
                     "code_verifier": code_verifier,
                     "client_id": client_id,
+                    "client_secret": client_info.get("client_secret"),
                     "redirect_uri": redirect_uri,
                     "token_endpoint": auth_metadata["token_endpoint"],
                     "user_id": user_id,

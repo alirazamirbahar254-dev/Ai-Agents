@@ -42,14 +42,17 @@ async def mcp_oauth_callback(
         "client_id": oauth_data["client_id"],
         "code_verifier": oauth_data["code_verifier"],
     }
+    if oauth_data.get("client_secret"):
+        token_data["client_secret"] = oauth_data["client_secret"]
 
     async with httpx.AsyncClient() as client:
         response = await client.post(
             oauth_data["token_endpoint"],
             data=token_data,
             headers={
-                "Content-Type": "application/x-www-form-urlencoded"
-            }
+    "Content-Type": "application/x-www-form-urlencoded",
+    "Accept": "application/json"
+    }
         )
 
     response.raise_for_status()
