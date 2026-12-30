@@ -221,7 +221,18 @@ def save_mcp_server(user_id, server_configs):
             }
 
             for server in server_configs:
-                servers[server["name"]] = server
+                name = server["name"]
+                existing = servers.get(name, {})
+
+                merged = {**existing, **server}
+
+                if "auth" in server:
+                    merged["auth"] = {
+                        **existing.get("auth", {}),
+                        **server["auth"]
+                    }
+
+                servers[name] = merged
 
             cursor.execute(
                 """

@@ -9,6 +9,8 @@ from agent.llm import analyze_image, ask_agent
 from agent.prompts import system_prompte
 from controllers.chat import get_mcp_servers, save_mcp_server, remove_mcp_server
 from controllers.memory import get_memory
+from mcp_client import refresh_mcp_token
+from mcp_client import is_token_expired, refresh_mcp_token
 
 from mcp_client import (
     connect_mcp,
@@ -110,6 +112,7 @@ def _normalize_server_entry(name: str, server: dict, client: str = "") -> dict |
         "transport": transport,
         "headers": headers,
         "auth_token": auth_token,
+        "auth": server.get("auth") if isinstance(server.get("auth"), dict) else {},
         "command": command if transport == "stdio" else None,
         "args": args if transport == "stdio" else [],
         "env": env if transport == "stdio" else {},
@@ -309,10 +312,16 @@ async def _run_tool_loop(messages, chat_history, user_id, cancel_event, tool_def
                         route = mcp_tool_routes[tool_name]
 
                         config = route["server_config"]
+                        auth = config.get("auth") or {}
 
+                        if auth and is_token_expired(auth):
+                            auth_token = await refresh_mcp_token(auth, user_id, config)
+                        else:
+                            auth_token = auth.get("access_token") or config.get("auth_token")
+                        
                         async with connect_mcp(
                             server_url=config.get("server_url"),
-                            auth_token=config.get("auth_token"),
+                            auth_token=auth_token,
                             transport=config.get("transport"),
                             headers=config.get("headers"),
                             command=config.get("command"),
@@ -320,6 +329,8 @@ async def _run_tool_loop(messages, chat_history, user_id, cancel_event, tool_def
                             env=config.get("env"),
                             cwd=config.get("cwd"),
                             timeout=MCP_CONNECT_TIMEOUT,
+                            user_id=user_id,
+                            server_name=config.get("name"),
                         ) as session:
                             mcp_result = await execute_tool(
                                 session,
@@ -342,11 +353,15 @@ async def _run_tool_loop(messages, chat_history, user_id, cancel_event, tool_def
                     else:
                         result_text = f"Error: Unknown tool '{tool_name}'"
                 except BaseException as exc:
-                    if "Please authorize:" in str(exc):
-                        result_text = str(exc).replace("Please authorize: ", "")
                     if isinstance(exc, (KeyboardInterrupt, SystemExit)):
                         raise
-                    result_text = f"Error executing tool '{tool_name}': {unwrap_exception(exc)}"
+
+                    error_text = unwrap_exception(exc)
+
+                    if "Please authorize:" in error_text:
+                        result_text = error_text.replace("Please authorize: ", "", 1)
+                    else:
+                        result_text = f"Error executing tool '{tool_name}': {error_text}"
 
             tool_msg = {
                 "role": "tool",
@@ -439,14 +454,18 @@ async def run_agent(
                     env=server_config.get("env"),
                     cwd=server_config.get("cwd"),
                     timeout=MCP_CONNECT_TIMEOUT,
+                    user_id=user_id,
+                    server_name=server_config.get("name"),
                 ) as session:
                     discovered_tools = await discover_tools(session)
 
                 cache_tools(cache_key, discovered_tools)
+
             except Exception as exc:
                 if "Please authorize:" in str(exc):
                     return str(exc).replace("Please authorize: ", "")
-                
+                print(f"MCP CONNECTION ERROR: {exc}")
+                return f"MCP connection failed: {exc}"
 
     mcp_configs = get_mcp_servers(user_id) or []
 
@@ -490,10 +509,54 @@ async def run_agent(
         cached_tools = get_cached_tools(cache_key)
 
         if cached_tools is None:
-            print(
-                f"MCP tools not cached for server '{server_config['name']}'"
-            )
-            continue
+            try:
+                auth = server_config.get("auth") or {}
+                
+
+                if auth and is_token_expired(auth):
+                    if auth.get("refresh_token"):
+                        auth_token = await refresh_mcp_token(
+                            auth, user_id, server_config
+                        )
+                    else:
+                        auth_token = None
+                else:
+                    auth_token = (
+                        auth.get("access_token")
+                        or server_config.get("auth_token")
+                    )
+
+                async with connect_mcp(
+                    server_url=server_config.get("server_url"),
+                    auth_token=auth_token,
+                    transport=server_config.get("transport"),
+                    headers=server_config.get("headers"),
+                    command=server_config.get("command"),
+                    args=server_config.get("args"),
+                    env=server_config.get("env"),
+                    cwd=server_config.get("cwd"),
+                    timeout=MCP_CONNECT_TIMEOUT,
+                    user_id=user_id,
+                    server_name=server_config.get("name"),
+                ) as session:
+                    cached_tools = await discover_tools(session)
+                    print("MCP DISCOVERED TOOLS:", [t.name for t in cached_tools])
+
+                cache_tools(cache_key, cached_tools)
+                cached_tools = get_cached_tools(cache_key)
+
+            except Exception as exc:
+                if "Please authorize:" in str(exc):
+                    print("MCP authorization required:", str(exc))
+                else:
+                    print(f"MCP discovery failed: {exc}")
+                    import traceback
+                    traceback.print_exc()
+                continue
+
+        cached_tools = get_cached_tools(cache_key)
+        print("MCP SERVER:", server_config.get("name"))
+        print("MCP DISCOVERED TOOLS:", [t["name"] for t in cached_tools])
 
         for tool in cached_tools:
             exposed_name = sanitize_tool_name(
@@ -524,3 +587,11 @@ async def run_agent(
         all_tool_definitions,
         mcp_tool_routes,
     )
+
+
+
+
+
+
+
+

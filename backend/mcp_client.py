@@ -10,7 +10,7 @@ import httpx
 import os
 import secrets
 import hashlib
-import base64
+import base64,time
 from urllib.parse import urlparse, urlencode
 PENDING_OAUTH = {}
 
@@ -30,16 +30,29 @@ def generate_authorization_url(
     redirect_uri,
     code_challenge,
     metadata,
+    resource_metadata,
     state
 ):
     authorization_endpoint = auth_metadata["authorization_endpoint"]
+    
+    supported_scopes = list(dict.fromkeys(
+    resource_metadata.get("scopes_supported", [])
+    + auth_metadata.get("scopes_supported", [])
+    ))
+
+    scope_value = " ".join(
+        dict.fromkeys(
+            scope for scope in supported_scopes
+            if isinstance(scope, str) and scope.strip()
+        )
+    )
 
     params = {
         "client_id": client_id,
         "response_type": "code",
         "code_challenge": code_challenge,
         "code_challenge_method": "S256",
-        "scope": "tasks:read",
+        "scope": scope_value,
         "redirect_uri": redirect_uri,
         "resource": metadata,
         "state": state,
@@ -49,14 +62,63 @@ def generate_authorization_url(
 
     return f"{authorization_endpoint}?{query_string}"
 
-
 # MCP tool definitions cache
 MCP_TOOL_CACHE = {}
+def is_token_expired(auth):
 
+    expires_at = auth.get("expires_at")
 
-async def auth_headers(server_url):
+    if not expires_at:
+        return True
+
+    return time.time() >= int(expires_at)
+async def refresh_mcp_token(auth, user_id, server_config):
+    if not auth.get("refresh_token"):
+        raise ValueError("Refresh token missing")
+
+    token_data = {
+        "grant_type": "refresh_token",
+        "refresh_token": auth["refresh_token"],
+        "client_id": auth["client_id"],
+    }
+
+    async with httpx.AsyncClient(timeout=15) as client:
+        response = await client.post(
+            auth["token_endpoint"],
+            data=token_data,
+            headers={
+                "Content-Type": "application/x-www-form-urlencoded"
+            }
+        )
+
+    response.raise_for_status()
+    tokens = response.json()
+
+    updated_auth = {
+        **auth,
+        "access_token": tokens["access_token"],
+        "refresh_token": tokens.get("refresh_token") or auth["refresh_token"],
+        "token_type": tokens.get("token_type", auth.get("token_type")),
+        "expires_at": int(time.time()) + int(tokens.get("expires_in", 0)),
+    }
+
+    updated_config = {
+        **server_config,
+        "auth": updated_auth
+    }
+
+    from controllers.chat import save_mcp_server
+    save_mcp_server(user_id, updated_config)
+
+    return updated_auth["access_token"]
+
+async def auth_headers(server_url, headers=None):
+
     async with httpx.AsyncClient() as client:
-        response = await client.get(server_url)
+        response = await client.get(
+            server_url,
+            headers=headers or {}
+        )
         return response
 
 
@@ -68,14 +130,33 @@ async def fetch_matadata(metadata_url):
 
 
 async def fetch_authorization_metadata(auth_server_url):
-    metadata_url = (
-        f"{auth_server_url}/.well-known/oauth-authorization-server"
-    )
+    parsed = urlparse(auth_server_url.rstrip("/"))
+    issuer_path = parsed.path.rstrip("/")
+    base_url = f"{parsed.scheme}://{parsed.netloc}"
 
-    async with httpx.AsyncClient() as client:
-        response = await client.get(metadata_url)
-        response.raise_for_status()
-        return response.json()
+    if issuer_path:
+        urls = [
+            f"{base_url}/.well-known/oauth-authorization-server{issuer_path}",
+            f"{base_url}/.well-known/openid-configuration{issuer_path}",
+            f"{auth_server_url.rstrip('/')}/.well-known/openid-configuration",
+        ]
+    else:
+        urls = [
+            f"{base_url}/.well-known/oauth-authorization-server",
+            f"{base_url}/.well-known/openid-configuration",
+        ]
+
+    async with httpx.AsyncClient(timeout=15) as client:
+        for url in urls:
+            response = await client.get(url)
+
+            if response.status_code == 200:
+                return response.json()
+
+            if response.status_code != 404:
+                response.raise_for_status()
+
+    raise ValueError("Authorization server metadata not found")
 
 
 async def dynamic_client_registration(auth_authorization_metadata):
@@ -89,14 +170,22 @@ async def dynamic_client_registration(auth_authorization_metadata):
             "http://localhost:8000/mcp/oauth/callback"
         )
 
-    DCR = auth_authorization_metadata["registration_endpoint"]
-
+    DCR = auth_authorization_metadata.get("registration_endpoint")
+    if not DCR:
+        raise ValueError(
+            "OAuth Dynamic Client Registration is not supported by this server"
+        )
+    
     client_data = {
         "client_name": "AI Agent",
         "redirect_uris": [redirect_uri],
-        "grant_types": ["authorization_code"],
+        "grant_types": [
+        "authorization_code",
+        "refresh_token"
+        ],
         "response_types": ["code"],
-        "token_endpoint_auth_method": "none"
+        "token_endpoint_auth_method": "none",
+        
     }
 
     async with httpx.AsyncClient() as client:
@@ -127,7 +216,6 @@ async def extract_meta_data(response):
     if match:
         metadata_url = match.group(1)
         metadata = await fetch_matadata(metadata_url)
-        print(metadata)
         return metadata
 
     return None
@@ -144,6 +232,8 @@ async def connect_mcp(
     env: dict = None,
     cwd: str = None,
     timeout: float = 15.0,
+    user_id: int = None,
+    server_name: str = None,
 ):
 
     request_headers = dict(headers or {})
@@ -190,7 +280,7 @@ async def connect_mcp(
     # Streamable HTTP connection
     else:
 
-        response = await auth_headers(server_url)
+        response = await auth_headers(server_url,request_headers)
 
         if response.status_code == 401:
 
@@ -219,6 +309,11 @@ async def connect_mcp(
                     "client_id": client_id,
                     "redirect_uri": redirect_uri,
                     "token_endpoint": auth_metadata["token_endpoint"],
+                    "user_id": user_id,
+                    "server_name": server_name,
+                    "server_url": server_url,
+                    "transport": transport,
+
                 }
 
                 authorization_url = generate_authorization_url(
@@ -227,6 +322,7 @@ async def connect_mcp(
                     redirect_uri,
                     code_challenge,
                     metadata["resource"],
+                    metadata,
                     state,
                 )
 

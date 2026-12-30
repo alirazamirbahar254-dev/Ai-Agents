@@ -22,7 +22,6 @@ import base64
 from io import BytesIO
 from PIL import Image, ImageOps
 from router.mcp_oauth import router as mcp_oauth_router
-
 router.include_router(mcp_oauth_router)
 
 @router.post("/chat")
