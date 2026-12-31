@@ -5,8 +5,9 @@ import httpx
 import time
 from controllers.chat import save_mcp_server, get_mcp_servers
 from fastapi.responses import RedirectResponse
-router = APIRouter()
+import os
 
+router = APIRouter()
 
 @router.get("/mcp/oauth/callback")
 async def mcp_oauth_callback(
@@ -15,6 +16,7 @@ async def mcp_oauth_callback(
     error: str = Query(None),
     error_description: str = Query(None)
 ):
+
     if error:
         return HTMLResponse(
             f"OAuth Error: {error_description or error}",
@@ -42,6 +44,7 @@ async def mcp_oauth_callback(
         "client_id": oauth_data["client_id"],
         "code_verifier": oauth_data["code_verifier"],
     }
+
     if oauth_data.get("client_secret"):
         token_data["client_secret"] = oauth_data["client_secret"]
 
@@ -62,6 +65,7 @@ async def mcp_oauth_callback(
     refresh_token = tokens.get("refresh_token")
 
     expires_at = int(time.time()) + int(tokens.get("expires_in", 0))
+
     server_config = {
         "name": oauth_data["server_name"],
         "server_url": oauth_data["server_url"],
@@ -80,15 +84,25 @@ async def mcp_oauth_callback(
         oauth_data["user_id"],
         server_config
     )
+
     saved_servers = get_mcp_servers(oauth_data["user_id"])
 
     saved_server = next(
         (s for s in saved_servers if s.get("name") == oauth_data["server_name"]),
         {}
     )
+
     PENDING_OAUTH.pop(state, None)
+    if os.getenv("ENVIRONMENT") == "production":
+        frontend_url = os.getenv("PRODUCTION_FRONTEND_URL")
+    else:
+        frontend_url = os.getenv(
+            "LOCAL_FRONTEND_URL",
+            "http://localhost:5173"
+        )
 
     return RedirectResponse(
-    url="http://localhost:5173/",
-    status_code=303
+        url=frontend_url,
+        status_code=303
     )
+

@@ -274,6 +274,7 @@ async def _run_tool_loop(messages, chat_history, user_id, cancel_event, tool_def
         tools=tool_definitions,
         cancel_event=cancel_event,
     )
+
     if response is None:
         return None
 
@@ -319,6 +320,8 @@ async def _run_tool_loop(messages, chat_history, user_id, cancel_event, tool_def
                         else:
                             auth_token = auth.get("access_token") or config.get("auth_token")
                         
+
+
                         async with connect_mcp(
                             server_url=config.get("server_url"),
                             auth_token=auth_token,

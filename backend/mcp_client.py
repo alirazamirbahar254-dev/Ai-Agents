@@ -3,7 +3,6 @@ from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 from mcp.client.streamable_http import streamablehttp_client
 from mcp.client.sse import sse_client
-
 import asyncio
 import re
 import httpx
@@ -33,6 +32,7 @@ def generate_authorization_url(
     resource_metadata,
     state
 ):
+    
     authorization_endpoint = auth_metadata["authorization_endpoint"]
     
     supported_scopes = list(dict.fromkeys(
@@ -161,14 +161,10 @@ async def fetch_authorization_metadata(auth_server_url):
 
 async def dynamic_client_registration(auth_authorization_metadata):
 
-    if os.getenv("ENVIRONMENT") == "production":
-        redirect_uri = (
-            "https://your-backend-domain.com/mcp/oauth/callback"
-        )
-    else:
-        redirect_uri = (
-            "http://localhost:8000/mcp/oauth/callback"
-        )
+    redirect_uri = os.getenv(
+    "BACKEND_URL",
+    "http://localhost:8000"
+    ).rstrip("/") + "/mcp/oauth/callback"
 
     DCR = auth_authorization_metadata.get("registration_endpoint")
 
@@ -321,7 +317,7 @@ async def connect_mcp(
 
                 code_verifier, code_challenge = generate_pkce()
                 state = secrets.token_urlsafe(32)
-
+    
                 PENDING_OAUTH[state] = {
                     "code_verifier": code_verifier,
                     "client_id": client_id,
