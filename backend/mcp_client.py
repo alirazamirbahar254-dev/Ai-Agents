@@ -161,10 +161,13 @@ async def fetch_authorization_metadata(auth_server_url):
 
 async def dynamic_client_registration(auth_authorization_metadata):
 
-    redirect_uri = os.getenv(
-    "BACKEND_URL",
-    "http://localhost:8000"
-    ).rstrip("/") + "/mcp/oauth/callback"
+    if os.getenv("ENVIRONMENT") == "production":
+        redirect_uri = os.getenv("PRODUCTION_REDIRECT_URI")
+    else:
+        redirect_uri = os.getenv(
+            "LOCAL_REDIRECT_URI",
+            "http://localhost:8000/mcp/oauth/callback"
+        )
 
     DCR = auth_authorization_metadata.get("registration_endpoint")
 
