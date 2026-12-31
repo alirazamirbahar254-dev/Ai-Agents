@@ -211,11 +211,9 @@ function App (){
                 setMessages={setMessages}
                 setChatId={setChatId}
     
-                
             />
-
-        <main className="min-w-0 flex h-[calc(100vh-40px)] min-h-0 flex-1 flex-col w-full items-center">
-        <div className="flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto">
+        <main className="min-w-0 w-full max-w-full overflow-x-hidden flex h-[calc(100vh-40px)] min-h-0 flex-1 flex-col items-center">
+        <div className="flex min-h-0 min-w-0 w-full max-w-full flex-1 flex-col items-center overflow-y-auto overflow-x-hidden">
         {messages.length === 0 ? (
             <div className="flex w-full flex-1 flex-col items-center justify-center gap-4 px-6 pt-70 text-center">
                 <div className="welcome-mascot select-none" ref={mascotRef} aria-hidden="true">

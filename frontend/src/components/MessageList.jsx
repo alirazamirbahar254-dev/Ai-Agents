@@ -4,30 +4,46 @@ import ReactMarkdown from "react-markdown"
 import { Check, CircleX, Copy, Pencil } from 'lucide-react'
 import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
 import { oneDark } from "react-syntax-highlighter/dist/esm/styles/prism";
+import remarkGfm from "remark-gfm";
 
 function renderMessageContent(message){
     if(message.role !== "assistant") return message.content
 
     return(
-        <ReactMarkdown
-            components={{
-                code({children, className}){
-                    const language = /language-(\w+)/.exec(className || "")?.[1] || "text";
-                    return(
-                        <SyntaxHighlighter
-                            language={language}
-                            style={oneDark}
-                            className={className}
-                            codeTagProps={{ "data-language": language }}
-                        >
-                            {children}
-                        </SyntaxHighlighter>
-                    )
-                }
-            }}
-        >
-            {message.content}
-        </ReactMarkdown>
+            <ReactMarkdown
+            remarkPlugins={[remarkGfm]}
+        components={{
+            code({ children, className }) {
+                const language = /language-(\w+)/.exec(className || "")?.[1] || "text";
+
+                return (
+                    <SyntaxHighlighter
+                        language={language}
+                        style={oneDark}
+                        className={className}
+                        codeTagProps={{ "data-language": language }}
+                    >
+                        {children}
+                    </SyntaxHighlighter>
+                )
+            },
+
+            a({ href, children }) {
+                return (
+                    <a
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-indigo-600 underline decoration-transparent underline-offset-4 hover:decoration-indigo-600 transition-colors"
+                    >
+                        {children}
+                    </a>
+                )
+            }
+        }}
+    >
+        {message.content}
+    </ReactMarkdown>
     )
 }
 
@@ -132,7 +148,7 @@ function MessageList(props){
             }`}
             >
 
-                <div className={`flex flex-col group ${edit === index ? "w-full" : ""}`}>
+                <div className={`flex min-w-0 max-w-full flex-col group ${edit === index ? "w-full" : ""}`}>
                 <div style={edit === index && editDimensions ? {
                     width: "100%",
                     minHeight: `${editDimensions.height}px`
