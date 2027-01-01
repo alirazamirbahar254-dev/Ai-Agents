@@ -158,7 +158,6 @@ async def fetch_authorization_metadata(auth_server_url):
 
     raise ValueError("Authorization server metadata not found")
 
-
 async def dynamic_client_registration(auth_authorization_metadata):
 
     if os.getenv("ENVIRONMENT") == "production":
@@ -173,7 +172,7 @@ async def dynamic_client_registration(auth_authorization_metadata):
 
     if not DCR:
         auth_url = auth_authorization_metadata.get(
-            "authorization_endpoint", ""
+            "authorization_endpoint", ""    
         )
 
         if urlparse(auth_url).hostname == "github.com":

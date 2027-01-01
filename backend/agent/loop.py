@@ -515,7 +515,6 @@ async def run_agent(
             try:
                 auth = server_config.get("auth") or {}
                 
-
                 if auth and is_token_expired(auth):
                     if auth.get("refresh_token"):
                         auth_token = await refresh_mcp_token(
