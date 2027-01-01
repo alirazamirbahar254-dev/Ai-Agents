@@ -1,21 +1,38 @@
+from fastapi import UploadFile
 from httpx import AsyncClient
 import os
+import UploadFile
+
 from dotenv import load_dotenv
 load_dotenv()
 AI_Agent_Voice_STT = os.getenv("AI_Agent_Voice_STT")
 
-async def speech_to_text(audio_file: str) -> str:
+if not AI_Agent_Voice_STT:
+    raise RuntimeError("STT API key is missing")
+
+async def speech_to_text(audio_file: UploadFile) -> str:
+    audio_file = await audio_file.read()
 
     async with AsyncClient() as client:
-        with open(audio_file, "rb") as f:
-            audio_data = f.read()
 
         response = await client.post(
             "https://api.openai.com/v1/audio/transcriptions",
+
             headers={
                 "Authorization": f"Bearer {AI_Agent_Voice_STT}",
-                "Content-Type": "multipart/form-data",
             },
-            files={"file": ("audio.wav", audio_data, "audio/wav")},
+
+            data={
+                "model": "whisper-1",
+            },
+           
+            files={
+                "file": (
+                    audio_file.filename,
+                    audio_file,
+                    audio_file.content_type
+                )
+            },
         )
+        response.raise_for_status()
         return response.json()["text"]
