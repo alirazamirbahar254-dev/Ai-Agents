@@ -1,7 +1,7 @@
+from backend.agent.loop import run_agent
 from database.db import pool
 from agent.llm import generate_chat_title
-import bcrypt,hmac,re
-import json
+import bcrypt,hmac,re,json
 # craete a new function
 async def create_new_chat(message, user_id=1):
     try:
@@ -282,3 +282,11 @@ def remove_mcp_server(user_id, server_name):
             )
 
             return len(servers) != len(updated_servers)
+        
+async def process_agent_message(chat_history, chat_id, user_id, cancel_event, token):
+    return await run_agent(
+        chat_history,
+        user_id,
+        cancel_event,
+        token=token
+    )
